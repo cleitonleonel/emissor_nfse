@@ -33,7 +33,47 @@ _INDOP_TABELA: List[Dict[str, Any]] = []
 _INDOP_BY_CODE: Dict[str, Dict[str, Any]] = {}
 _NBS_TABELA: List[Dict[str, Any]] = []
 _NBS_BY_CODE: Dict[str, Dict[str, Any]] = {}
+_REGRAS_RTC: Dict[str, Any] = {}
+_SIMPLES_CATALOGO: Dict[str, Any] = {}
+_ATIVIDADES_SIMPLES_BY_CODE: Dict[str, Dict[str, Any]] = {}
 _CATALOG_METADATA: Dict[str, Any] = {}
+
+
+def _normalizar_data_iso(data_ref: Optional[str]) -> Optional[str]:
+    """Normaliza uma data (`YYYY-MM-DD`, `DD/MM/YYYY` ou ISO com hora) para `YYYY-MM-DD`."""
+    if not data_ref:
+        return None
+    limpo = str(data_ref).strip()
+    if not limpo:
+        return None
+    if "/" in limpo and len(limpo) >= 10:
+        partes = limpo[:10].split("/")
+        if len(partes) == 3 and len(partes[2]) == 4:
+            return f"{partes[2]}-{partes[1].zfill(2)}-{partes[0].zfill(2)}"
+    if len(limpo) >= 10 and limpo[4] == "-" and limpo[7] == "-":
+        return limpo[:10]
+    if len(limpo) == 4 and limpo.isdigit():
+        return f"{limpo}-01-01"
+    return None
+
+
+def _esta_vigente(
+    item: Dict[str, Any],
+    data_ref: Optional[str],
+    ini_key: str = "dth_ini_vig",
+    fim_key: str = "dth_fim_vig",
+) -> bool:
+    """Verifica se um registro está vigente na data `data_ref` (inclusive)."""
+    data_iso = _normalizar_data_iso(data_ref)
+    if not data_iso:
+        return True
+    ini = _normalizar_data_iso(item.get(ini_key) or item.get("inicio_vigencia"))
+    fim = _normalizar_data_iso(item.get(fim_key) or item.get("fim_vigencia"))
+    if ini and data_iso < ini:
+        return False
+    if fim and data_iso > fim:
+        return False
+    return True
 
 
 def get_catalogs_dir() -> Path:
@@ -105,6 +145,7 @@ def reload_catalogs() -> Dict[str, Any]:
     global _SERVICOS_CTRIBNAC, _SERVICO_BY_CODE
     global _CORRELACOES_ANEXO_VIII, _INDOP_TABELA, _INDOP_BY_CODE
     global _NBS_TABELA, _NBS_BY_CODE, _CATALOG_METADATA
+    global _REGRAS_RTC, _SIMPLES_CATALOGO, _ATIVIDADES_SIMPLES_BY_CODE
 
     with _LOCK:
         class_trib_path = _resolve_catalog_file("class_trib_completa.json")
@@ -133,6 +174,21 @@ def reload_catalogs() -> Dict[str, Any]:
         else:
             _NBS_TABELA = _build_nbs_index_from_correlacoes(_CORRELACOES_ANEXO_VIII)
         _NBS_BY_CODE = {str(item["cNBS"]).zfill(9): item for item in _NBS_TABELA}
+
+        regras_path = _resolve_catalog_file("regras_rtc.json")
+        if regras_path.exists():
+            _REGRAS_RTC = json.loads(regras_path.read_text(encoding="utf-8"))
+        else:
+            _REGRAS_RTC = {}
+
+        simples_path = _resolve_catalog_file("simples_nacional_catalogo.json")
+        if simples_path.exists():
+            _SIMPLES_CATALOGO = json.loads(simples_path.read_text(encoding="utf-8"))
+        else:
+            _SIMPLES_CATALOGO = {}
+        _ATIVIDADES_SIMPLES_BY_CODE = {
+            str(a.get("codigo") or "").zfill(2): a for a in _SIMPLES_CATALOGO.get("atividades", [])
+        }
 
         meta_path = _resolve_catalog_file("catalog_metadata.json")
         if meta_path.exists():
@@ -171,6 +227,7 @@ def obter_metadados_catalogos() -> Dict[str, Any]:
             "nbs": len(_NBS_TABELA),
             "correlacoes": len(_CORRELACOES_ANEXO_VIII),
             "indop": len(_INDOP_TABELA),
+            "atividades_simples": len(_SIMPLES_CATALOGO.get("atividades", [])),
         },
     }
 
@@ -286,8 +343,9 @@ def listar_cclasstrib(
     apenas_nfse: bool = False,
     apenas_anexo_viii: bool = False,
     q: Optional[str] = None,
+    data_competencia: Optional[str] = None,
 ) -> List[Dict[str, Any]]:
-    """Lista ou filtra os códigos cClassTrib da Reforma Tributária."""
+    """Lista ou filtra os códigos cClassTrib da Reforma Tributária (com filtro opcional de vigência)."""
     termo = (q or "").strip().lower()
     cst_norm = (cst or "").strip().zfill(3) if cst else None
 
@@ -299,6 +357,8 @@ def listar_cclasstrib(
             continue
         if apenas_anexo_viii and not item.get("ind_anexo_viii"):
             continue
+        if data_competencia and not _esta_vigente(item, data_competencia):
+            continue
         if termo:
             texto = f"{item.get('codigo', '')} {item.get('cst', '')} {item.get('nome', '')} {item.get('nome_reduzido', '')}".lower()
             if termo not in texto:
@@ -307,10 +367,13 @@ def listar_cclasstrib(
     return resultados
 
 
-def obter_cclasstrib(codigo: str) -> Optional[Dict[str, Any]]:
-    """Obtém os metadados completos de um código cClassTrib de 6 dígitos."""
+def obter_cclasstrib(codigo: str, data_competencia: Optional[str] = None) -> Optional[Dict[str, Any]]:
+    """Obtém os metadados completos de um código cClassTrib de 6 dígitos (opcionalmente validando vigência)."""
     cod_norm = (codigo or "").strip().zfill(6)
-    return _CLASS_TRIB_BY_CODE.get(cod_norm)
+    item = _CLASS_TRIB_BY_CODE.get(cod_norm)
+    if item and data_competencia and not _esta_vigente(item, data_competencia):
+        return None
+    return item
 
 
 def obter_cst(cst: str) -> Optional[Dict[str, Any]]:
@@ -507,9 +570,11 @@ def buscar_correlacoes_anexo_viii(
     return resultados
 
 
-def listar_indop() -> List[Dict[str, Any]]:
+def listar_indop(data_competencia: Optional[str] = None) -> List[Dict[str, Any]]:
     """Lista a tabela de Códigos Indicadores da Operação (cIndOp)."""
-    return _INDOP_TABELA
+    if not data_competencia:
+        return _INDOP_TABELA
+    return [item for item in _INDOP_TABELA if _esta_vigente(item, data_competencia)]
 
 
 def obter_indop(c_ind_op: str) -> Optional[Dict[str, Any]]:
@@ -521,3 +586,124 @@ def obter_indop(c_ind_op: str) -> Optional[Dict[str, Any]]:
 def listar_favoritos() -> List[Dict[str, Any]]:
     """Retorna os templates favoritos de serviços mais utilizados."""
     return CATALOGO_FAVORITOS
+
+
+def obter_regras_rtc() -> Dict[str, Any]:
+    """Retorna as tabelas auxiliares oficiais da RTC (alíquotas de referência, fixas, transferência gov, NBS aplicável)."""
+    return _REGRAS_RTC
+
+
+def obter_aliquota_fixa(codigo: str, data_competencia: Optional[str] = None) -> Optional[Dict[str, Any]]:
+    """Obtém alíquotas fixas/setoriais vigentes (`ALIQUOTA_AD_VALOREM`) para um `cClassTrib`."""
+    cod_norm = (codigo or "").strip().zfill(6)
+    entries = (_REGRAS_RTC.get("aliquotas_fixas") or {}).get(cod_norm) or []
+    if not entries:
+        ct = _CLASS_TRIB_BY_CODE.get(cod_norm) or {}
+        entries = ct.get("aliquotas_fixas") or []
+    if isinstance(entries, dict):
+        return entries
+    for entry in entries:
+        if _esta_vigente(entry, data_competencia, ini_key="inicio_vigencia", fim_key="fim_vigencia"):
+            return entry
+    return None
+
+
+def obter_transferencia_cbs_ente_gov(
+    data_competencia: Optional[str] = None,
+    ano_competencia: Optional[int] = None,
+) -> float:
+    """Retorna o percentual (0..100) de transferência da CBS para UF/Município comprador (Art. 473 LC 214/2025)."""
+    data_ref = _normalizar_data_iso(data_competencia)
+    if not data_ref and ano_competencia:
+        data_ref = f"{int(ano_competencia)}-06-01"
+    tabela = _REGRAS_RTC.get("transferencia_cbs_ente_gov") or []
+    for row in tabela:
+        if _esta_vigente(row, data_ref, ini_key="inicio_vigencia", fim_key="fim_vigencia"):
+            return float(row.get("percentual") or 0.0)
+    # Fallback oficial LC 214/2025 (V0019)
+    ano = int(data_ref[:4]) if data_ref else int(ano_competencia or 2026)
+    if ano <= 2028:
+        return 0.0
+    if ano == 2029:
+        return 10.0
+    if ano == 2030:
+        return 20.0
+    if ano == 2031:
+        return 30.0
+    if ano == 2032:
+        return 40.0
+    return 100.0
+
+
+def obter_redutor_compra_gov(data_competencia: Optional[str] = None) -> float:
+    """Retorna o percentual oficial de redutor de compras governamentais vigente (`REDUTOR_COMPRA_GOVERNAMENTAL`)."""
+    tabela = _REGRAS_RTC.get("redutor_compra_governamental") or []
+    for row in tabela:
+        if _esta_vigente(row, data_competencia, ini_key="inicio_vigencia", fim_key="fim_vigencia"):
+            return float(row.get("percentual") or 0.0)
+    return 0.0
+
+
+def validar_nbs_aplicavel_cclasstrib(c_nbs: str, c_class_trib: str) -> Dict[str, Any]:
+    """Valida se o código `cNBS` é permitido para o `cClassTrib` conforme `NBS_APLICAVEL` / `EXCECAO_NBS_APLICAVEL`."""
+    nbs_digits = "".join(ch for ch in (c_nbs or "") if ch.isdigit())
+    ct_norm = (c_class_trib or "").strip().zfill(6)
+    if not nbs_digits:
+        return {"valido": True, "restritivo": False, "mensagem": "cNBS não informado."}
+
+    nbs_norm = nbs_digits.zfill(9)
+    aplicaveis = (_REGRAS_RTC.get("nbs_aplicavel") or {}).get(ct_norm) or []
+    excecoes = (_REGRAS_RTC.get("excecao_nbs_aplicavel") or {}).get(ct_norm) or []
+
+    # Verifica exceção primeiro (prefixo ou exato)
+    for exc in excecoes:
+        if nbs_norm == exc or nbs_norm.startswith(exc):
+            return {
+                "valido": False,
+                "restritivo": True,
+                "mensagem": f"NBS '{nbs_norm}' consta na lista de exceções para o cClassTrib '{ct_norm}'.",
+            }
+
+    if not aplicaveis:
+        return {"valido": True, "restritivo": False, "mensagem": "cClassTrib sem lista restritiva de NBS."}
+
+    for allowed in aplicaveis:
+        if nbs_norm == allowed or nbs_norm.startswith(allowed):
+            return {"valido": True, "restritivo": True, "mensagem": "NBS compatível com NBS_APLICAVEL."}
+
+    return {
+        "valido": False,
+        "restritivo": True,
+        "mensagem": (
+            f"NBS '{nbs_norm}' não consta na lista oficial NBS_APLICAVEL do cClassTrib '{ct_norm}'."
+        ),
+    }
+
+
+def obter_catalogo_simples_nacional() -> Dict[str, Any]:
+    """Retorna o catálogo oficial completo do Simples Nacional (NT 2026.005 / V0049–V0071)."""
+    return _SIMPLES_CATALOGO
+
+
+def listar_atividades_simples(
+    apenas_nfse: bool = False,
+    data_competencia: Optional[str] = None,
+) -> List[Dict[str, Any]]:
+    """Lista as atividades oficiais do Simples Nacional (`cAtivSN` 01..14 e 90)."""
+    atividades = _SIMPLES_CATALOGO.get("atividades") or []
+    resultados = []
+    for item in atividades:
+        if apenas_nfse and not item.get("habilitada_nfse"):
+            continue
+        if data_competencia and not _esta_vigente(
+            item, data_competencia, ini_key="inicio_vigencia", fim_key="fim_vigencia"
+        ):
+            continue
+        resultados.append(item)
+    return resultados
+
+
+def obter_atividade_simples(codigo: str) -> Optional[Dict[str, Any]]:
+    """Obtém metadados de uma atividade oficial do Simples Nacional (`cAtivSN` de 2 dígitos)."""
+    cod_norm = "".join(ch for ch in (codigo or "") if ch.isdigit()).zfill(2)
+    return _ATIVIDADES_SIMPLES_BY_CODE.get(cod_norm)

@@ -634,7 +634,6 @@ def test_pynfse_deep_coverage_builders_validators_and_danfse(sample_pfx: tuple[s
     # 7. ClienteNfseNacional (_requisicao_adn, salvar_xml_adn, obter_impressao_html, _listar_notas_adn)
     import base64
     import gzip
-    import json
 
     from pynfse import ClienteNfseNacional
     from pynfse.danfse_generator import _obter_ou_baixar_logo_prefeitura
@@ -682,32 +681,9 @@ def test_pynfse_deep_coverage_builders_validators_and_danfse(sample_pfx: tuple[s
         r_req = cli_nac._requisicao_adn("GET", "https://adn.nfse.gov.br/teste", headers={"X-Test": "1"})
         assert r_req.status_code == 200
 
-    # Testar _obter_brasao_municipio com mock de urllib.request.urlopen
-    wiki_search_json = json.dumps({"query": {"search": [{"title": "Município Teste"}]}}).encode("utf-8")
-    wiki_page_html = (
-        b'<table class="infobox"><img alt="Bras\xc3\xa3o" '
-        b'src="//upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Brasao.svg/200px-Brasao.svg.png"/></table>'
-    )
-    fake_png = b"\x89PNG\r\n\x1a\nfake"
-
-    def _fake_urlopen(req, timeout=5):
-        cm = MagicMock()
-        u = req.full_url if hasattr(req, "full_url") else str(req)
-        if "api.php" in u:
-            cm.__enter__.return_value.read.return_value = wiki_search_json
-        elif "/wiki/" in u:
-            cm.__enter__.return_value.read.return_value = wiki_page_html
-        else:
-            cm.__enter__.return_value.read.return_value = fake_png
-        return cm
-
-    with (
-        patch("urllib.request.urlopen", side_effect=_fake_urlopen),
-        patch("pathlib.Path.mkdir"),
-        patch("pathlib.Path.write_bytes"),
-    ):
-        brasao = _obter_ou_baixar_logo_prefeitura("CidadeFicticiaTeste", "ES")
-        assert brasao is not None
+    # Testar _obter_ou_baixar_logo_prefeitura (100% offline: encontra local se existir, retorna None se ausente sem HTTP)
+    assert _obter_ou_baixar_logo_prefeitura("CidadeFicticiaTeste", "ES") is None
+    assert _obter_ou_baixar_logo_prefeitura("Cariacica", "ES") is not None
 
     # 8. Testa transição de layout NT 004 v2.0 <-> NT 009 v1.01, validação XSD dual e auto-fallback em E1235
     from pynfse.adn import converter_xml_dps_layout_nt
@@ -780,3 +756,239 @@ def test_pynfse_deep_coverage_builders_validators_and_danfse(sample_pfx: tuple[s
             assert "<gIBSCBS>" not in ret["dps_xml_assinado"]
 
     asyncio.run(_test_e1235_autofallback())
+
+
+def test_rfb_v0073_decimal_suspensao_art473_simples_e_danfse_nt008(tmp_path):
+    """Cobre Fases 1, 2 (100% Python), 3 (catálogos V0073) e 4 (Art. 473 + Simples gTribSN)."""
+    from pynfse.adn import (
+        calcular_ibscbs_simples_nacional,
+        escolher_par_aliquotas_simples,
+        listar_atividades_simples,
+        obter_cclasstrib,
+        obter_metadados_catalogos,
+    )
+    from pynfse.danfse_generator import DanfseGenerator, sanitizar_ampersand_xml
+
+    # 1. Fase 3: Catálogos oficiais V0073 (fundamentação legal, memória, tp_doacao=2 e atividades SN)
+    meta = obter_metadados_catalogos()
+    assert meta["versao_db"] == "V0073"
+    assert meta["totais"]["atividades_simples"] == 15
+    ativs_nfse = listar_atividades_simples(apenas_nfse=True)
+    assert [a["codigo"] for a in ativs_nfse] == ["07", "08", "09", "10", "11", "12", "13", "14", "90"]
+    ct_saude = obter_cclasstrib("200029")
+    assert ct_saude is not None
+    assert ct_saude["tp_doacao"] == 2
+    assert "Art. 130" in (ct_saude.get("fundamentacao_legal") or "")
+
+    # 2. Fase 1: Precisão Decimal ROUND_HALF_EVEN + fechamento 4 casas + sem duplo arredondamento no diferimento
+    res_empate = calcular_tributacao(
+        valor_servicos=10000.0,
+        ano_competencia=2026,
+        regime_prestador="normal",
+        aliquota_iss_informada=5.0,
+        reter_federais=True,
+        cClassTrib="000001",
+    )
+    assert res_empate["reforma_tributaria"]["valor_ibs_uf"] == 9.14  # 9135 * 0.001 = 9.135 -> 9.14 (HALF_EVEN)
+    assert res_empate["reforma_tributaria"]["memoria_calculo"]
+    assert res_empate["reforma_tributaria"]["fundamentacao_legal"]
+
+    # Alíquota efetiva com 3 casas: 0.90 * (1 - 0.30) * (1 - 0.50) = 0.3150% -> publicada como 0.315
+    res_4casas = calcular_tributacao(
+        valor_servicos=10000.0,
+        ano_competencia=2026,
+        aliquota_iss_informada=0.0,
+        trib_issqn=2,
+        cClassTrib="000001",
+        p_cbs=0.90,
+        p_red_aliq_cbs=30.0,
+        tp_ente_gov=1,
+        p_redutor_gov=50.0,
+    )
+    assert res_4casas["reforma_tributaria"]["cbs"]["pAliqEfetCBS"] == 0.315
+    assert res_4casas["reforma_tributaria"]["cbs"]["vCBS"] == 31.50
+
+    # Suspensão CST 550: grupo principal zerado, tributo regular destacado em gTribRegular
+    res_susp = calcular_tributacao(
+        valor_servicos=1000.0,
+        ano_competencia=2026,
+        aliquota_iss_informada=0.0,
+        trib_issqn=2,
+        cClassTrib="550001",
+        cst="550",
+        cst_reg="000",
+        c_class_trib_reg="000001",
+    )
+    assert res_susp["reforma_tributaria"]["valor_ibs"] == 0.0
+    assert res_susp["reforma_tributaria"]["valor_cbs"] == 0.0
+    assert res_susp["reforma_tributaria"]["tributacao_regular"]["vTribRegCBS"] == 9.0
+    assert res_susp["reforma_tributaria"]["tributacao_regular"]["vTribRegIBSUF"] == 1.0
+
+    # MEI bloqueado de apurar IBS/CBS por fora (VSN-019)
+    res_mei = calcular_tributacao(
+        valor_servicos=1000.0,
+        ano_competencia=2026,
+        regime_prestador="mei",
+        apurar_ibscbs_simples=True,
+    )
+    assert res_mei["reforma_tributaria"]["valor_ibs"] == 0.0
+    assert res_mei["reforma_tributaria"]["valor_cbs"] == 0.0
+    assert any(e["codigo"] == "VSN-019" for e in res_mei["validacao_ibscbs"]["erros"])
+
+    # 3. Fase 4: Compras Governamentais Art. 473 (União 2027 e Estado 2029)
+    res_uniao_2027 = calcular_tributacao(
+        valor_servicos=10000.0,
+        ano_competencia=2027,
+        aliquota_iss_informada=0.0,
+        trib_issqn=2,
+        p_ibs_uf=10.0,
+        p_ibs_mun=5.0,
+        p_cbs=10.0,
+        tp_ente_gov=1,
+        p_redutor_gov=0.0,
+    )
+    assert res_uniao_2027["reforma_tributaria"]["cbs"]["pAliqEfetCBS"] == 25.0
+    assert res_uniao_2027["reforma_tributaria"]["ibs_uf"]["pAliqEfetUF"] == 0.0
+    assert res_uniao_2027["reforma_tributaria"]["ibs_mun"]["pAliqEfetMun"] == 0.0
+    assert res_uniao_2027["reforma_tributaria"]["compras_governamentais"]["redistribuido"] is True
+    assert res_uniao_2027["reforma_tributaria"]["compras_governamentais"]["pCBS"] == 10.0
+
+    # 4. Fase 4: Simples Nacional gTribSN (SN_PLENO, SN_SUBLIMITE, PENDENTE, Cosit 298/2019 e compras gov SN)
+    sn_pleno = calcular_ibscbs_simples_nacional(
+        base_receita_bruta_sn="10000.00",
+        c_class_trib="000001",
+        op_simp_nac=3,
+        reg_ap_ibscbs_sn=1,
+        p_ibs_sn="2.3456789",
+        p_cbs_sn="1.2345678",
+        c_ativ_sn="09",
+        fator_r=True,
+        ano_competencia=2027,
+    )
+    assert sn_pleno["estado"] == "CALCULADO"
+    assert sn_pleno["pIBSSN"] == 2.35
+    assert sn_pleno["vIBSSN"] == 235.0
+    assert sn_pleno["pCBSSN"] == 1.23
+    assert sn_pleno["vCBSSN"] == 123.0
+    assert sn_pleno["par_aliquotas"]["anexo"] == "III"
+    assert sn_pleno["par_aliquotas"]["tipo_par"] == "COM_REDISTRIBUICAO"
+
+    # Cosit 298/2019: ISS retido -> SEM_REDISTRIBUICAO
+    par_ret = escolher_par_aliquotas_simples(c_ativ_sn="09", fator_r=False, tp_ret_issqn=2)
+    assert par_ret["anexo"] == "V"
+    assert par_ret["tipo_par"] == "SEM_REDISTRIBUICAO"
+    assert par_ret["regra"] == "ISS_RETIDO"
+
+    # Sublimite híbrido (regApIBSCBSSN=2): CBS no gTribSN, IBS por fora no grupo regular
+    res_hibrido = calcular_tributacao(
+        valor_servicos=10000.0,
+        ano_competencia=2027,
+        regime_prestador="simples",
+        aliquota_iss_informada=5.0,
+        op_simp_nac=3,
+        reg_ap_ibscbs_sn=2,
+        p_ibs_sn="2.00",
+        p_cbs_sn="1.50",
+        p_ibs_uf=10.0,
+        p_ibs_mun=5.0,
+        p_cbs=8.80,
+    )
+    gtrib_sn = res_hibrido["reforma_tributaria"]["simples_nacional_gtribsn"]
+    assert gtrib_sn["regime_codigo"] == "SN_SUBLIMITE"
+    assert gtrib_sn["vIBSSN"] == 0.0
+    assert gtrib_sn["vCBSSN"] == 150.0  # 10000 * 1.50% (sem deduzir ISS no SN!)
+    assert res_hibrido["reforma_tributaria"]["valor_cbs"] == 0.0  # CBS ficou no SN
+    assert res_hibrido["reforma_tributaria"]["valor_ibs"] > 0.0  # IBS apurado por fora
+
+    # Compra Gov no Simples (União): desloca pIBS -> pCBS sem pRedutor
+    sn_gov = calcular_ibscbs_simples_nacional(
+        base_receita_bruta_sn="1000.00",
+        op_simp_nac=3,
+        reg_ap_ibscbs_sn=1,
+        p_ibs_sn="2.00",
+        p_cbs_sn="1.50",
+        tp_ente_gov=1,
+        ano_competencia=2027,
+    )
+    assert sn_gov["pIBSSN"] == 0.0
+    assert sn_gov["pCBSSN"] == 3.50
+    assert sn_gov["vCBSSN"] == 35.0
+
+    # 5. Fase 1 + Fase 2 (100% Python): DANFSe NT 008 v1.02 (enums, vTotalIBSCBS, dest, tpRetPisCofins=1, 2027+, XXE)
+    assert sanitizar_ampersand_xml("A & B &amp; C") == "A &amp; B &amp; C"
+    with pytest.raises(ValueError, match="DOCTYPE"):
+        DanfseGenerator('<?xml version="1.0"?><!DOCTYPE foo><NFSe/>')
+
+    ns = "http://www.sped.fazenda.gov.br/nfse"
+    xml_nt008 = f"""<?xml version="1.0" encoding="utf-8"?>
+<NFSe xmlns="{ns}" versao="2.00">
+  <infNFSe Id="NFS5208707221949598100011300000000000127019913119917">
+    <nNFSe>42</nNFSe>
+    <cStat>100</cStat>
+    <dhProc>2027-02-15T10:00:00-03:00</dhProc>
+    <emit>
+      <CNPJ>19495981000113</CNPJ>
+      <xNome>PRESTADORA A & B LTDA</xNome>
+      <enderNac><xLgr>Av Goias</xLgr><nro>100</nro><xBairro>Centro</xBairro><cMun>5208707</cMun><UF>GO</UF><CEP>74005010</CEP></enderNac>
+    </emit>
+    <valores><vBC>1000.00</vBC><pAliqAplic>5.00</pAliqAplic><vISSQN>50.00</vISSQN><vTotalRet>85.00</vTotalRet><vLiq>915.00</vLiq></valores>
+    <IBSCBS>
+      <cLocalidadeIncid>5300108</cLocalidadeIncid>
+      <valores>
+        <vBC>950.00</vBC>
+        <uf><pIBSUF>10.00</pIBSUF><pAliqEfetUF>10.00</pAliqEfetUF></uf>
+        <mun><pIBSMun>5.00</pIBSMun><pAliqEfetMun>5.00</pAliqEfetMun></mun>
+        <fed><pCBS>8.80</pCBS><pAliqEfetCBS>8.80</pAliqEfetCBS></fed>
+      </valores>
+      <totCIBS>
+        <vTotNF>1141.10</vTotNF>
+        <gIBS><vIBSTot>142.50</vIBSTot><gIBSUFTot><vIBSUF>95.00</vIBSUF></gIBSUFTot><gIBSMunTot><vIBSMun>47.50</vIBSMun></gIBSMunTot></gIBS>
+        <gCBS><vCBS>83.60</vCBS></gCBS>
+      </totCIBS>
+    </IBSCBS>
+    <DPS>
+      <infDPS>
+        <tpAmb>2</tpAmb>
+        <dCompet>2027-02-15</dCompet>
+        <nDPS>42</nDPS><serie>900</serie><dhEmi>2027-02-15T09:55:00-03:00</dhEmi>
+        <prest><regTrib><opSimpNac>1</opSimpNac></regTrib></prest>
+        <toma><CNPJ>12345678000195</CNPJ><xNome>TOMADOR GOIANIA</xNome></toma>
+        <serv>
+          <locPrest><cLocPrestacao>5208707</cLocPrestacao></locPrest>
+          <cServ><cTribNac>010101</cTribNac><cNBS>115022000</cNBS><xDescServ>Consultoria TI</xDescServ></cServ>
+          <infoCompl><xInfComp>Obs oficial</xInfComp><xPed>PED-99</xPed></infoCompl>
+        </serv>
+        <valores>
+          <vServPrest><vServ>1000.00</vServ></vServPrest>
+          <trib>
+            <tribMun><tribISSQN>1</tribISSQN><tpRetISSQN>2</tpRetISSQN></tribMun>
+            <tribFed><vRetCSLL>10.00</vRetCSLL><piscofins><vPis>6.50</vPis><vCofins>30.00</vCofins><tpRetPisCofins>1</tpRetPisCofins></piscofins></tribFed>
+            <totTrib><pTotTrib><pTotTribFed>13.45</pTotTribFed><pTotTribEst>0.00</pTotTribEst><pTotTribMun>5.00</pTotTribMun></pTotTrib></totTrib>
+          </trib>
+        </valores>
+        <IBSCBS>
+          <cIndOp>100301</cIndOp>
+          <dest><CNPJ>99887766000155</CNPJ><xNome>DESTINATARIO DISTINTO</xNome></dest>
+          <valores><trib><gIBSCBS><CST>000</CST><cClassTrib>000001</cClassTrib></gIBSCBS></trib></valores>
+        </IBSCBS>
+      </infDPS>
+    </DPS>
+  </infNFSe>
+</NFSe>"""
+    gen = DanfseGenerator(xml_nt008, canhoto=True)
+    assert gen.dados["opSimpNac"] == "1 - Não Optante"
+    assert gen.dados["retencao_issqn"] == "Retido pelo Tomador"
+    assert gen.dados["is_retido"] is True
+    assert gen.dados["exibir_pis_cofins"] is False  # 2027+ oculta PIS/COFINS próprio
+    assert gen.dados["vRetCSLL"] == "R$ 46,50"  # 10 + 6.50 + 30.00 (tpRetPisCofins=1)
+    assert gen.dados["vTotalIBSCBS"] == "R$ 226,10"  # 142.50 + 83.60 (agora soma vCBS!)
+    assert gen.dados["vTotNF"] == "R$ 1.141,10"
+    assert gen.dados["ibscbs_cst_cclasstrib"] == "000 / 000001"
+    assert "Brasília" in gen.dados["ibscbs_indop_loc"] and "DF" in gen.dados["ibscbs_indop_loc"]
+    assert "GOIÂNIA" in gen.dados["end_prest_mun"]
+    assert gen.dados["nome_dest"] == "DESTINATARIO DISTINTO"
+    assert "13,45%" in gen.dados["linha_totais_tributos"]
+    assert "Obs oficial" in gen.dados["xInfComp"] and "PED-99" in gen.dados["xInfComp"]
+    pdf_out = tmp_path / "danfse_nt008.pdf"
+    gen.gerar_pdf(str(pdf_out))
+    assert pdf_out.exists() and pdf_out.stat().st_size > 1000

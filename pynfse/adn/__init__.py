@@ -11,6 +11,7 @@ from pynfse.adn.adn_signer import DpsSigner
 from pynfse.adn.catalog_service import (
     buscar_correlacoes_anexo_viii,
     get_catalogs_dir,
+    listar_atividades_simples,
     listar_cclasstrib,
     listar_cst,
     listar_favoritos,
@@ -18,15 +19,22 @@ from pynfse.adn.catalog_service import (
     listar_nbs,
     listar_servicos_ctribnac,
     listar_subitens_lc116,
+    obter_aliquota_fixa,
+    obter_atividade_simples,
+    obter_catalogo_simples_nacional,
     obter_cclasstrib,
     obter_cst,
     obter_indop,
     obter_metadados_catalogos,
     obter_nbs,
+    obter_redutor_compra_gov,
+    obter_regras_rtc,
     obter_servico_ctribnac,
+    obter_transferencia_cbs_ente_gov,
     reload_catalogs,
     set_catalogs_dir,
     validar_combinacao_nbs,
+    validar_nbs_aplicavel_cclasstrib,
 )
 from pynfse.adn.catalog_updater import (
     atualizar_catalogos_oficiais,
@@ -43,6 +51,10 @@ from pynfse.adn.evento_builder import (
     build_evento_cancelamento_xml,
     build_evento_substituicao_xml,
 )
+from pynfse.adn.rfb_sqlite_importer import (
+    build_sqlite_from_flyway_dir,
+    importar_catalogos_de_sqlite_rfb,
+)
 from pynfse.adn.schemas import (
     DPS,
     Endereco,
@@ -52,7 +64,13 @@ from pynfse.adn.schemas import (
     Substituicao,
     Tomador,
 )
-from pynfse.adn.tax_calculator import calcular_tributacao, validar_regras_ibscbs
+from pynfse.adn.tax_calculator import (
+    calcular_ibscbs_simples_nacional,
+    calcular_tributacao,
+    escolher_par_aliquotas_simples,
+    resolver_enquadramento_simples_nfse,
+    validar_regras_ibscbs,
+)
 from pynfse.adn.xsd_validator import XsdValidator
 
 __all__ = [
@@ -74,6 +92,9 @@ __all__ = [
     "build_evento_cancelamento_xml",
     "build_evento_substituicao_xml",
     "calcular_tributacao",
+    "calcular_ibscbs_simples_nacional",
+    "escolher_par_aliquotas_simples",
+    "resolver_enquadramento_simples_nfse",
     "validar_regras_ibscbs",
     "listar_cst",
     "obter_cst",
@@ -88,11 +109,21 @@ __all__ = [
     "listar_nbs",
     "obter_nbs",
     "validar_combinacao_nbs",
+    "validar_nbs_aplicavel_cclasstrib",
+    "obter_regras_rtc",
+    "obter_aliquota_fixa",
+    "obter_transferencia_cbs_ente_gov",
+    "obter_redutor_compra_gov",
+    "obter_catalogo_simples_nacional",
+    "listar_atividades_simples",
+    "obter_atividade_simples",
     "obter_metadados_catalogos",
     "set_catalogs_dir",
     "get_catalogs_dir",
     "reload_catalogs",
     "atualizar_catalogos_oficiais",
     "verificar_atualizacao_oficial",
+    "build_sqlite_from_flyway_dir",
+    "importar_catalogos_de_sqlite_rfb",
     "listar_favoritos",
 ]

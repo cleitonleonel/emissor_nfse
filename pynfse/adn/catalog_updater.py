@@ -619,8 +619,15 @@ def atualizar_catalogos_oficiais(
     validar_calculadora: bool = False,
     max_workers: int = 2,
     timeout: float = 20.0,
+    sqlite_rfb_path: Optional[Path | str] = None,
 ) -> Dict[str, Any]:
-    """Baixa e atualiza os catálogos oficiais a partir da Receita Federal e Portal NFS-e (gov.br)."""
+    """Atualiza os catálogos oficiais via SQLite/Flyway RFB (preferencial) ou API/Portal NFS-e."""
+    sqlite_source = sqlite_rfb_path or (os.getenv("PYNFSE_RFB_SQLITE_PATH") or "").strip() or None
+    if sqlite_source:
+        from pynfse.adn.rfb_sqlite_importer import importar_catalogos_de_sqlite_rfb
+
+        return importar_catalogos_de_sqlite_rfb(source_path=sqlite_source, destino_dir=destino_dir)
+
     target_dir = Path(destino_dir).expanduser() if destino_dir else get_catalogs_dir()
     target_dir.mkdir(parents=True, exist_ok=True)
     ref_date = dt.date.today().isoformat()
@@ -731,12 +738,18 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("--dest", default=None, help="Diretório destino (padrão: get_catalogs_dir()).")
     parser.add_argument("--force", action="store_true", help="Força re-download mesmo se a versão for igual.")
     parser.add_argument("--calc", action="store_true", help="Consulta combinações individuais por NBS na calculadora RFB.")
+    parser.add_argument(
+        "--sqlite",
+        default=None,
+        help="Caminho do banco SQLite oficial RFB (`calculadora-pro.db`) ou diretório `flyway/sql/`.",
+    )
     args = parser.parse_args(argv)
 
     res = atualizar_catalogos_oficiais(
         destino_dir=args.dest,
         force=args.force,
         validar_calculadora=args.calc,
+        sqlite_rfb_path=args.sqlite,
     )
     print(json.dumps(res, ensure_ascii=False, indent=2))
     return 0
