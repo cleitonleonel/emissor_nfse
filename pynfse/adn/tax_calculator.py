@@ -32,6 +32,7 @@ from pynfse.adn.catalog_service import (
     obter_indop,
     obter_servico_ctribnac,
     obter_transferencia_cbs_ente_gov,
+    validar_combinacao_nbs,
     validar_nbs_aplicavel_cclasstrib,
 )
 
@@ -235,6 +236,37 @@ def validar_regras_ibscbs(
             }
         )
 
+    # Validação de existência e vigência do indicador de operação (cIndOp)
+    indop_norm = "".join(ch for ch in (c_ind_op or "100301") if ch.isdigit()).zfill(6)
+    if data_competencia:
+        indop_vigente = obter_indop(indop_norm, data_competencia=data_competencia)
+        if not indop_vigente:
+            indop_any = obter_indop(indop_norm)
+            if indop_any:
+                erros.append(
+                    {
+                        "codigo": "E0930",
+                        "mensagem": (
+                            f"cIndOp '{indop_norm}' não está vigente na competência '{data_competencia}' "
+                            f"(vigência oficial: {indop_any.get('dth_ini_vig')} a {indop_any.get('dth_fim_vig') or 'indeterminada'})."
+                        ),
+                    }
+                )
+            else:
+                avisos.append(
+                    {
+                        "codigo": "W0930",
+                        "mensagem": f"cIndOp '{indop_norm}' não consta na tabela oficial de indicadores de operação.",
+                    }
+                )
+    elif not obter_indop(indop_norm):
+        avisos.append(
+            {
+                "codigo": "W0930",
+                "mensagem": f"cIndOp '{indop_norm}' não consta na tabela oficial de indicadores de operação.",
+            }
+        )
+
     # Validação oficial de cNBS x NBS_APLICAVEL / EXCECAO_NBS_APLICAVEL (aviso preventivo W0960)
     if c_nbs:
         nbs_check = validar_nbs_aplicavel_cclasstrib(c_nbs, cod_class)
@@ -245,6 +277,15 @@ def validar_regras_ibscbs(
                     "mensagem": nbs_check["mensagem"],
                 }
             )
+        if data_competencia:
+            comb_check = validar_combinacao_nbs(c_nbs, cod_class, indop_norm, data_competencia=data_competencia)
+            if comb_check.get("fora_de_vigencia"):
+                erros.append(
+                    {
+                        "codigo": "E0961",
+                        "mensagem": comb_check["mensagem"],
+                    }
+                )
 
     # Regra E0964 / E0965 / E0973 - Tributação Regular e Suspensão/Desoneração
     exige_trib_reg = bool(ct_info.get("ind_trib_regular") or ct_info.get("ind_desoneracao"))
@@ -266,7 +307,7 @@ def validar_regras_ibscbs(
 
     if informou_trib_reg and c_class_trib_reg:
         cod_reg = c_class_trib_reg.strip().zfill(6)
-        ct_reg_info = obter_cclasstrib(cod_reg)
+        ct_reg_info = obter_cclasstrib(cod_reg, data_competencia=data_competencia)
         if not ct_reg_info:
             erros.append(
                 {

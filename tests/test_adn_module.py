@@ -769,9 +769,10 @@ def test_rfb_v0073_decimal_suspensao_art473_simples_e_danfse_nt008(tmp_path):
     )
     from pynfse.danfse_generator import DanfseGenerator, sanitizar_ampersand_xml
 
-    # 1. Fase 3: Catálogos oficiais V0073 (fundamentação legal, memória, tp_doacao=2 e atividades SN)
+    # 1. Fase 3: Catálogos oficiais V0074 (fundamentação legal, memória, tp_doacao=2 e atividades SN)
     meta = obter_metadados_catalogos()
-    assert meta["versao_db"] == "V0073"
+    assert meta["versao_db"] == "V0074"
+    assert "2026-12-07" in (meta.get("vigencias_transicao") or [])
     assert meta["totais"]["atividades_simples"] == 15
     ativs_nfse = listar_atividades_simples(apenas_nfse=True)
     assert [a["codigo"] for a in ativs_nfse] == ["07", "08", "09", "10", "11", "12", "13", "14", "90"]
@@ -992,3 +993,44 @@ def test_rfb_v0073_decimal_suspensao_art473_simples_e_danfse_nt008(tmp_path):
     pdf_out = tmp_path / "danfse_nt008.pdf"
     gen.gerar_pdf(str(pdf_out))
     assert pdf_out.exists() and pdf_out.stat().st_size > 1000
+
+
+def test_v0074_virada_07_12_2026_vigencia_nbs_e_indop():
+    """Valida as duas janelas de vigência da migração RFB V0074 (<= 2026-12-06 vs >= 2026-12-07)."""
+    from pynfse.adn import obter_indop
+
+    assert len(listar_indop("2026-12-06")) == 26
+    assert len(listar_indop("2026-12-07")) == 40
+    assert obter_indop("030103", data_competencia="2026-12-06") is not None
+    assert obter_indop("030103", data_competencia="2026-12-07") is None
+    assert obter_indop("020202", data_competencia="2026-12-06") is None
+    assert obter_indop("020202", data_competencia="2026-12-07") is not None
+
+    # Serviços financeiros (109015111): 010002 até 06/12, 820007 a partir de 07/12
+    assert validar_combinacao_nbs("109015111", "010002", "100301", data_competencia="2026-12-06")["valido"] is True
+    r_fin_exp = validar_combinacao_nbs("109015111", "010002", "100301", data_competencia="2026-12-07")
+    assert r_fin_exp["valido"] is False
+    assert r_fin_exp["status_calculadora"] == "fora_de_vigencia"
+    assert validar_combinacao_nbs("109015111", "820007", "100301", data_competencia="2026-12-06")["fora_de_vigencia"] is True
+    assert validar_combinacao_nbs("109015111", "820007", "100301", data_competencia="2026-12-07")["valido"] is True
+
+    # Infraestrutura / autoestradas (101021100): 020201 até 06/12, 020202 a partir de 07/12
+    v_antes = validar_regras_ibscbs(
+        "200045", "200", "020201", c_nbs="101021100", data_competencia="2026-12-06", tem_imovel=True
+    )
+    assert v_antes["valido"] is True
+    v_depois_err = validar_regras_ibscbs(
+        "200045", "200", "020201", c_nbs="101021100", data_competencia="2026-12-07", tem_imovel=True
+    )
+    assert v_depois_err["valido"] is False
+    assert any(e["codigo"] == "E0961" for e in v_depois_err["erros"])
+    v_depois_ok = validar_regras_ibscbs(
+        "200045", "200", "020202", c_nbs="101021100", data_competencia="2026-12-07"
+    )
+    assert v_depois_ok["valido"] is True
+    v_antes_020202 = validar_regras_ibscbs(
+        "200045", "200", "020202", c_nbs="101021100", data_competencia="2026-12-06"
+    )
+    assert v_antes_020202["valido"] is False
+    assert any(e["codigo"] == "E0930" for e in v_antes_020202["erros"])
+    assert any(e["codigo"] == "E0961" for e in v_antes_020202["erros"])

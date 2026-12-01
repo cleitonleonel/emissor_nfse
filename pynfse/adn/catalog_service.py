@@ -15,7 +15,7 @@ import json
 import os
 import threading
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple, Union
+from typing import Any, Dict, List, Optional, Union
 
 BUILTIN_CATALOGS_DIR = Path(__file__).resolve().parent / "catalogs"
 CATALOGS_DIR = BUILTIN_CATALOGS_DIR  # Alias mantido para compatibilidade
@@ -31,6 +31,7 @@ _SERVICO_BY_CODE: Dict[str, Dict[str, Any]] = {}
 _CORRELACOES_ANEXO_VIII: List[Dict[str, Any]] = []
 _INDOP_TABELA: List[Dict[str, Any]] = []
 _INDOP_BY_CODE: Dict[str, Dict[str, Any]] = {}
+_INDOP_VERSIONS_BY_CODE: Dict[str, List[Dict[str, Any]]] = {}
 _NBS_TABELA: List[Dict[str, Any]] = []
 _NBS_BY_CODE: Dict[str, Dict[str, Any]] = {}
 _REGRAS_RTC: Dict[str, Any] = {}
@@ -143,7 +144,7 @@ def reload_catalogs() -> Dict[str, Any]:
     """Recarrega todos os catálogos JSON do diretório ativo (externo + fallback embutido)."""
     global _CLASS_TRIB_DATA, _CLASS_TRIB_BY_CODE, _CST_BY_CODE
     global _SERVICOS_CTRIBNAC, _SERVICO_BY_CODE
-    global _CORRELACOES_ANEXO_VIII, _INDOP_TABELA, _INDOP_BY_CODE
+    global _CORRELACOES_ANEXO_VIII, _INDOP_TABELA, _INDOP_BY_CODE, _INDOP_VERSIONS_BY_CODE
     global _NBS_TABELA, _NBS_BY_CODE, _CATALOG_METADATA
     global _REGRAS_RTC, _SIMPLES_CATALOGO, _ATIVIDADES_SIMPLES_BY_CODE
 
@@ -166,7 +167,14 @@ def reload_catalogs() -> Dict[str, Any]:
         indop_path = _resolve_catalog_file("indop_tabela.json")
         if indop_path.exists():
             _INDOP_TABELA = json.loads(indop_path.read_text(encoding="utf-8"))
-            _INDOP_BY_CODE = {str(item["cIndOp"]).zfill(6): item for item in _INDOP_TABELA}
+            _INDOP_VERSIONS_BY_CODE = {}
+            for item in _INDOP_TABELA:
+                cod = str(item["cIndOp"]).zfill(6)
+                _INDOP_VERSIONS_BY_CODE.setdefault(cod, []).append(item)
+            _INDOP_BY_CODE = {
+                cod: next((v for v in vers if not v.get("dth_fim_vig")), vers[-1])
+                for cod, vers in _INDOP_VERSIONS_BY_CODE.items()
+            }
 
         nbs_path = _resolve_catalog_file("nbs_tabela.json")
         if nbs_path.exists():
@@ -213,6 +221,7 @@ def obter_metadados_catalogos() -> Dict[str, Any]:
         "descricao_versao_db": _CATALOG_METADATA.get("descricao_versao_db"),
         "anexo_viii_versao": _CATALOG_METADATA.get("anexo_viii_versao"),
         "anexo_vii_versao": _CATALOG_METADATA.get("anexo_vii_versao"),
+        "vigencias_transicao": _CATALOG_METADATA.get("vigencias_transicao") or [],
         "anexo_viii_url": _CATALOG_METADATA.get("anexo_viii_url"),
         "anexo_vii_url": _CATALOG_METADATA.get("anexo_vii_url"),
         "atualizado_em": _CATALOG_METADATA.get("atualizado_em"),
@@ -470,8 +479,13 @@ def obter_nbs(c_nbs: str) -> Optional[Dict[str, Any]]:
     return _NBS_BY_CODE.get(digits.zfill(9))
 
 
-def validar_combinacao_nbs(c_nbs: str, c_class_trib: str, c_ind_op: str) -> Dict[str, Any]:
-    """Valida se a combinação `(cNBS, cClassTrib, cIndOp)` consta na base oficial (RFB / Anexo VIII)."""
+def validar_combinacao_nbs(
+    c_nbs: str,
+    c_class_trib: str,
+    c_ind_op: str,
+    data_competencia: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Valida se a combinação `(cNBS, cClassTrib, cIndOp)` consta na base oficial (RFB / Anexo VIII) e na vigência."""
     nbs_obj = obter_nbs(c_nbs)
     ct_norm = (c_class_trib or "").strip().zfill(6)
     indop_norm = "".join(ch for ch in (c_ind_op or "") if ch.isdigit()).zfill(6)
@@ -481,44 +495,81 @@ def validar_combinacao_nbs(c_nbs: str, c_class_trib: str, c_ind_op: str) -> Dict
             "valido": True,
             "status_calculadora": "desconhecido",
             "fonte": "nao_catalogado",
+            "fora_de_vigencia": False,
             "mensagem": f"NBS '{c_nbs}' não localizado na base local para conferência cruzada.",
             "combinacoes_recomendadas": [],
         }
 
-    combos = nbs_obj.get("combinacoes") or []
-    matches: List[Tuple[str, str]] = []
-    for combo in combos:
+    all_combos = nbs_obj.get("combinacoes") or []
+    if data_competencia:
+        combos_vigentes = [c for c in all_combos if _esta_vigente(c, data_competencia)]
+    else:
+        ativos = [c for c in all_combos if not c.get("dth_fim_vig")]
+        combos_vigentes = ativos if ativos else list(all_combos)
+
+    for combo in combos_vigentes:
         c_ct = str(combo.get("cClassTrib") or "").zfill(6)
         c_op = str(combo.get("cIndOp") or "").zfill(6)
-        matches.append((c_ct, c_op))
         if c_ct == ct_norm and c_op == indop_norm:
             fonte = combo.get("fonte") or nbs_obj.get("fonte") or "anexo_viii"
             return {
                 "valido": True,
-                "status_calculadora": "aceita" if "calculadora" in fonte else fonte,
+                "status_calculadora": "aceita" if ("calculadora" in fonte or fonte == "sqlite_rfb") else fonte,
                 "fonte": fonte,
-                "mensagem": "Combinação compatível com a base oficial.",
-                "combinacoes_recomendadas": combos,
+                "fora_de_vigencia": False,
+                "dth_ini_vig": combo.get("dth_ini_vig"),
+                "dth_fim_vig": combo.get("dth_fim_vig"),
+                "mensagem": "Combinação compatível com a base oficial vigente.",
+                "combinacoes_recomendadas": combos_vigentes[:15],
             }
 
-    if not combos and ct_norm == "000001":
+    # Verifica se a combinação existe em outra janela de vigência (ex.: virada 06/12 -> 07/12/2026 da V0074)
+    if data_competencia:
+        for combo in all_combos:
+            c_ct = str(combo.get("cClassTrib") or "").zfill(6)
+            c_op = str(combo.get("cIndOp") or "").zfill(6)
+            if c_ct == ct_norm and c_op == indop_norm:
+                ini = combo.get("dth_ini_vig") or "início"
+                fim = combo.get("dth_fim_vig") or "indeterminada"
+                sugestoes_txt = ", ".join(
+                    f"{str(c.get('cClassTrib') or '').zfill(6)}/{str(c.get('cIndOp') or '').zfill(6)}"
+                    for c in combos_vigentes[:4]
+                )
+                return {
+                    "valido": False,
+                    "status_calculadora": "fora_de_vigencia",
+                    "fonte": combo.get("fonte") or nbs_obj.get("fonte") or "calculadora_rfb",
+                    "fora_de_vigencia": True,
+                    "vigencia_encontrada": {"dth_ini_vig": combo.get("dth_ini_vig"), "dth_fim_vig": combo.get("dth_fim_vig")},
+                    "mensagem": (
+                        f"Combinação NBS={nbs_obj['cNBS']}, cClassTrib={ct_norm}, cIndOp={indop_norm} "
+                        f"não está vigente em '{data_competencia}' (vigência oficial: {ini} a {fim})."
+                        + (f" Vigentes na data: {sugestoes_txt}." if sugestoes_txt else "")
+                    ),
+                    "combinacoes_recomendadas": combos_vigentes[:15],
+                }
+
+    if (not nbs_obj.get("no_anexo_viii") or not combos_vigentes) and ct_norm == "000001":
         return {
             "valido": True,
             "status_calculadora": "regra_geral",
             "fonte": "regra_geral",
+            "fora_de_vigencia": False,
             "mensagem": "NBS sem vínculo específico no Anexo VIII; tributação integral (000001) aplicável como regra geral.",
-            "combinacoes_recomendadas": combos,
+            "combinacoes_recomendadas": combos_vigentes[:15],
         }
 
     return {
         "valido": False,
         "status_calculadora": "nao_prevista",
         "fonte": nbs_obj.get("fonte") or "oficial",
+        "fora_de_vigencia": False,
         "mensagem": (
             f"Combinação NBS={nbs_obj['cNBS']}, cClassTrib={ct_norm}, cIndOp={indop_norm} "
-            "não consta entre as combinações mapeadas na base oficial."
+            "não consta entre as combinações mapeadas na base oficial"
+            + (f" para a competência '{data_competencia}'." if data_competencia else ".")
         ),
-        "combinacoes_recomendadas": combos[:10],
+        "combinacoes_recomendadas": combos_vigentes[:15],
     }
 
 
@@ -530,8 +581,9 @@ def buscar_correlacoes_anexo_viii(
     c_class_trib: Optional[str] = None,
     indop: Optional[str] = None,
     limite: int = 100,
+    data_competencia: Optional[str] = None,
 ) -> List[Dict[str, Any]]:
-    """Pesquisa nas correlações oficiais do Anexo VIII (LC 116 x NBS x INDOP x cClassTrib)."""
+    """Pesquisa nas correlações oficiais do Anexo VIII / Calculadora RFB (com filtro opcional de vigência)."""
     termo = (q or "").strip().lower()
     lc_norm = (item_lc116 or "").strip()
     ctrib_norm = "".join(ch for ch in (c_trib_nac or "") if ch.isdigit()).zfill(6) if c_trib_nac else None
@@ -539,8 +591,14 @@ def buscar_correlacoes_anexo_viii(
     cclass_norm = (c_class_trib or "").strip().zfill(6) if c_class_trib else None
     indop_norm = (indop or "").strip().zfill(6) if indop else None
 
+    has_open_ended = any(not item.get("dth_fim_vig") for item in _CORRELACOES_ANEXO_VIII)
     resultados = []
     for item in _CORRELACOES_ANEXO_VIII:
+        if data_competencia:
+            if not _esta_vigente(item, data_competencia):
+                continue
+        elif has_open_ended and item.get("dth_fim_vig"):
+            continue
         if lc_norm and item.get("item_lc116") != lc_norm:
             continue
         if ctrib_norm:
@@ -571,15 +629,35 @@ def buscar_correlacoes_anexo_viii(
 
 
 def listar_indop(data_competencia: Optional[str] = None) -> List[Dict[str, Any]]:
-    """Lista a tabela de Códigos Indicadores da Operação (cIndOp)."""
-    if not data_competencia:
-        return _INDOP_TABELA
-    return [item for item in _INDOP_TABELA if _esta_vigente(item, data_competencia)]
+    """Lista a tabela de Códigos Indicadores da Operação (cIndOp), deduplicada e filtrada por vigência."""
+    if data_competencia:
+        seen: set[str] = set()
+        out: List[Dict[str, Any]] = []
+        for item in _INDOP_TABELA:
+            if not _esta_vigente(item, data_competencia):
+                continue
+            cod = str(item.get("cIndOp") or "").zfill(6)
+            if cod not in seen:
+                seen.add(cod)
+                out.append(item)
+        return out
+    return [
+        _INDOP_BY_CODE[cod]
+        for cod in sorted(_INDOP_BY_CODE.keys())
+    ]
 
 
-def obter_indop(c_ind_op: str) -> Optional[Dict[str, Any]]:
-    """Obtém metadados de um código indicador de operação (cIndOp)."""
+def obter_indop(c_ind_op: str, data_competencia: Optional[str] = None) -> Optional[Dict[str, Any]]:
+    """Obtém metadados de um código indicador de operação (cIndOp), respeitando `data_competencia` quando informada."""
     cod_norm = "".join(ch for ch in (c_ind_op or "") if ch.isdigit()).zfill(6)
+    versions = _INDOP_VERSIONS_BY_CODE.get(cod_norm)
+    if not versions:
+        return _INDOP_BY_CODE.get(cod_norm)
+    if data_competencia:
+        for item in versions:
+            if _esta_vigente(item, data_competencia):
+                return item
+        return None
     return _INDOP_BY_CODE.get(cod_norm)
 
 

@@ -606,9 +606,9 @@ def importar_catalogos_de_sqlite_rfb(
         data_versao = str(ver_row["VRBD_DATA"]) if ver_row else None
         desc_versao = str(ver_row["VRBD_DESCRICAO"]) if ver_row else None
 
-        # 1. Tabela cIndOp (INDICADOR_OPERACAO_IBS_CBS)
+        # 1. Tabela cIndOp (INDICADOR_OPERACAO_IBS_CBS — preserva todas as janelas de vigência, ex.: <= 2026-12-06 e >= 2026-12-07)
         indop_rows = conn.execute(
-            "SELECT * FROM INDICADOR_OPERACAO_IBS_CBS WHERE IOIC_FIM_VIGENCIA IS NULL ORDER BY IOIC_CD"
+            "SELECT * FROM INDICADOR_OPERACAO_IBS_CBS ORDER BY IOIC_CD, IOIC_INICIO_VIGENCIA"
         ).fetchall()
         indop_by_id: Dict[int, sqlite3.Row] = {int(r["IOIC_ID"]): r for r in indop_rows}
         indop_tabela: List[Dict[str, Any]] = []
@@ -644,7 +644,7 @@ def importar_catalogos_de_sqlite_rfb(
             cnbs = _clean_digits(r["NBS_CD"]).zfill(9)
             nbs_desc_map[cnbs] = str(r["NBS_DESCRICAO"] or "")
 
-        # 4. Anexo VIII oficial real (CLASSIF_NBS_INDOP_LC)
+        # 4. Anexo VIII / Calculadora RFB oficial (CLASSIF_NBS_INDOP_LC — preserva todas as janelas de vigência)
         correlacoes_rows = conn.execute(
             """
             SELECT cn.CNIL_LSLC_CD, cn.CNIL_NBS_CD, cn.CNIL_IOIC_ID, cn.CNIL_CLTR_ID,
@@ -653,11 +653,17 @@ def importar_catalogos_de_sqlite_rfb(
                    ct.CLTR_CD, ct.CLTR_DESCRICAO
             FROM CLASSIF_NBS_INDOP_LC cn
             JOIN CLASSIFICACAO_TRIBUTARIA ct ON ct.CLTR_ID = cn.CNIL_CLTR_ID
-            WHERE cn.CNIL_FIM_VIGENCIA IS NULL
-            ORDER BY cn.CNIL_LSLC_CD, cn.CNIL_NBS_CD, ct.CLTR_CD
+            ORDER BY cn.CNIL_LSLC_CD, cn.CNIL_NBS_CD, ct.CLTR_CD, cn.CNIL_INICIO_VIGENCIA
             """
         ).fetchall()
         anexo_viii_codes = {str(r["CLTR_CD"]).strip().zfill(6) for r in correlacoes_rows}
+        vigencias_transicao = sorted(
+            {
+                str(r["CNIL_INICIO_VIGENCIA"])[:10]
+                for r in correlacoes_rows
+                if r["CNIL_INICIO_VIGENCIA"] and str(r["CNIL_INICIO_VIGENCIA"])[:10] > "2026-01-01"
+            }
+        )
 
         # 5. CST, cClassTrib e Regras RTC
         class_trib_data, regras_rtc = _extract_class_trib_and_rules(conn, anexo_viii_codes)
@@ -709,7 +715,9 @@ def importar_catalogos_de_sqlite_rfb(
                 "cst": corr_item["cst"],
                 "ps_onerosa": ps_onerosa,
                 "adq_exterior": adq_exterior,
-                "fonte": "sqlite_rfb",
+                "dth_ini_vig": r["CNIL_INICIO_VIGENCIA"],
+                "dth_fim_vig": r["CNIL_FIM_VIGENCIA"],
+                "fonte": "calculadora_rfb",
             }
             combos_by_nbs.setdefault(cnbs, [])
             if combo not in combos_by_nbs[cnbs]:
@@ -773,6 +781,7 @@ def importar_catalogos_de_sqlite_rfb(
             "descricao_versao_db": desc_versao,
             "anexo_viii_versao": f"CLASSIF_NBS_INDOP_LC ({versao_db})",
             "anexo_vii_versao": f"INDICADOR_OPERACAO_IBS_CBS ({versao_db})",
+            "vigencias_transicao": vigencias_transicao,
             "atualizado_em": dt.datetime.now(dt.UTC).isoformat(),
             "fontes": [
                 f"SQLite Oficial RFB ({versao_db}) — ReceitaFederal/calculadora-rtc-regime-regular (MIT)",

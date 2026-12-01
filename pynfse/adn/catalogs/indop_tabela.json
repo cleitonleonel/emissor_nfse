@@ -5,7 +5,7 @@
     "local_incidencia": "Estabelecimento do Prestador/Fornecedor",
     "cd_local_incidencia": 3,
     "cd_local_fornecimento_dfe": 15,
-    "dth_ini_vig": "2026-12-01",
+    "dth_ini_vig": "2026-12-07",
     "dth_fim_vig": null,
     "imovel_obrigatorio": false
   },
@@ -15,7 +15,7 @@
     "local_incidencia": "Local da Prestação",
     "cd_local_incidencia": 4,
     "cd_local_fornecimento_dfe": 16,
-    "dth_ini_vig": "2026-12-01",
+    "dth_ini_vig": "2026-12-07",
     "dth_fim_vig": null,
     "imovel_obrigatorio": false
   },
@@ -25,7 +25,7 @@
     "local_incidencia": "Endereço do Destinatário",
     "cd_local_incidencia": 1,
     "cd_local_fornecimento_dfe": 17,
-    "dth_ini_vig": "2026-12-01",
+    "dth_ini_vig": "2026-12-07",
     "dth_fim_vig": null,
     "imovel_obrigatorio": false
   },
@@ -35,7 +35,7 @@
     "local_incidencia": "NÃO DEFINIDO",
     "cd_local_incidencia": null,
     "cd_local_fornecimento_dfe": 18,
-    "dth_ini_vig": "2026-12-01",
+    "dth_ini_vig": "2026-12-07",
     "dth_fim_vig": null,
     "imovel_obrigatorio": false
   },
@@ -45,7 +45,7 @@
     "local_incidencia": "NÃO DEFINIDO",
     "cd_local_incidencia": null,
     "cd_local_fornecimento_dfe": 19,
-    "dth_ini_vig": "2026-12-01",
+    "dth_ini_vig": "2026-12-07",
     "dth_fim_vig": null,
     "imovel_obrigatorio": false
   },
@@ -55,7 +55,7 @@
     "local_incidencia": "Endereço do Tomador/Adquirente",
     "cd_local_incidencia": 2,
     "cd_local_fornecimento_dfe": 20,
-    "dth_ini_vig": "2026-12-01",
+    "dth_ini_vig": "2026-12-07",
     "dth_fim_vig": null,
     "imovel_obrigatorio": false
   },
@@ -65,7 +65,7 @@
     "local_incidencia": "NÃO DEFINIDO",
     "cd_local_incidencia": null,
     "cd_local_fornecimento_dfe": 21,
-    "dth_ini_vig": "2026-12-01",
+    "dth_ini_vig": "2026-12-07",
     "dth_fim_vig": null,
     "imovel_obrigatorio": false
   },
@@ -75,9 +75,19 @@
     "local_incidencia": "NÃO DEFINIDO",
     "cd_local_incidencia": null,
     "cd_local_fornecimento_dfe": 21,
-    "dth_ini_vig": "2026-12-01",
+    "dth_ini_vig": "2026-12-07",
     "dth_fim_vig": null,
     "imovel_obrigatorio": false
+  },
+  {
+    "cIndOp": "020101",
+    "tipo_operacao": "Operação com bem imóvel, bem imaterial, inclusive direito,  relacionada a bem imóvel",
+    "local_incidencia": "Localidade do Imóvel",
+    "cd_local_incidencia": 6,
+    "cd_local_fornecimento_dfe": 14,
+    "dth_ini_vig": "2026-01-01",
+    "dth_fim_vig": "2026-12-06",
+    "imovel_obrigatorio": true
   },
   {
     "cIndOp": "020101",
@@ -85,7 +95,7 @@
     "local_incidencia": "Localidade do Imóvel",
     "cd_local_incidencia": 6,
     "cd_local_fornecimento_dfe": 14,
-    "dth_ini_vig": "2026-12-01",
+    "dth_ini_vig": "2026-12-07",
     "dth_fim_vig": null,
     "imovel_obrigatorio": true
   },
@@ -95,7 +105,7 @@
     "local_incidencia": "Localidade do Imóvel",
     "cd_local_incidencia": 6,
     "cd_local_fornecimento_dfe": 29,
-    "dth_ini_vig": "2026-12-01",
+    "dth_ini_vig": "2026-12-07",
     "dth_fim_vig": null,
     "imovel_obrigatorio": false
   },
@@ -105,7 +115,17 @@
     "local_incidencia": "Localidade do Imóvel",
     "cd_local_incidencia": 6,
     "cd_local_fornecimento_dfe": 14,
-    "dth_ini_vig": "2026-12-01",
+    "dth_ini_vig": "2026-01-01",
+    "dth_fim_vig": "2026-12-06",
+    "imovel_obrigatorio": true
+  },
+  {
+    "cIndOp": "020201",
+    "tipo_operacao": "Serviço prestado fisicamente sobre bem imóvel",
+    "local_incidencia": "Localidade do Imóvel",
+    "cd_local_incidencia": 6,
+    "cd_local_fornecimento_dfe": 14,
+    "dth_ini_vig": "2026-12-07",
     "dth_fim_vig": null,
     "imovel_obrigatorio": true
   },
@@ -115,7 +135,7 @@
     "local_incidencia": "Localidade do Imóvel",
     "cd_local_incidencia": 6,
     "cd_local_fornecimento_dfe": 29,
-    "dth_ini_vig": "2026-12-01",
+    "dth_ini_vig": "2026-12-07",
     "dth_fim_vig": null,
     "imovel_obrigatorio": false
   },
@@ -125,7 +145,17 @@
     "local_incidencia": "Localidade do Imóvel",
     "cd_local_incidencia": 6,
     "cd_local_fornecimento_dfe": 14,
-    "dth_ini_vig": "2026-12-01",
+    "dth_ini_vig": "2026-01-01",
+    "dth_fim_vig": "2026-12-06",
+    "imovel_obrigatorio": true
+  },
+  {
+    "cIndOp": "020301",
+    "tipo_operacao": "Serviço de administração e intermediação de bem imóvel",
+    "local_incidencia": "Localidade do Imóvel",
+    "cd_local_incidencia": 6,
+    "cd_local_fornecimento_dfe": 14,
+    "dth_ini_vig": "2026-12-07",
     "dth_fim_vig": null,
     "imovel_obrigatorio": true
   },
@@ -135,7 +165,7 @@
     "local_incidencia": "Localidade do Imóvel",
     "cd_local_incidencia": 6,
     "cd_local_fornecimento_dfe": 29,
-    "dth_ini_vig": "2026-12-01",
+    "dth_ini_vig": "2026-12-07",
     "dth_fim_vig": null,
     "imovel_obrigatorio": false
   },
@@ -145,8 +175,28 @@
     "local_incidencia": "Estabelecimento do Prestador/Fornecedor",
     "cd_local_incidencia": 3,
     "cd_local_fornecimento_dfe": 5,
-    "dth_ini_vig": "2026-12-01",
+    "dth_ini_vig": "2026-01-01",
+    "dth_fim_vig": "2026-12-06",
+    "imovel_obrigatorio": false
+  },
+  {
+    "cIndOp": "030101",
+    "tipo_operacao": "Serviço prestado fisicamente sobre a pessoa ou fruído presencialmente por pessoa física",
+    "local_incidencia": "Estabelecimento do Prestador/Fornecedor",
+    "cd_local_incidencia": 3,
+    "cd_local_fornecimento_dfe": 5,
+    "dth_ini_vig": "2026-12-07",
     "dth_fim_vig": null,
+    "imovel_obrigatorio": false
+  },
+  {
+    "cIndOp": "030102",
+    "tipo_operacao": "Serviço prestado fisicamente sobre a pessoa ou fruído presencialmente por pessoa física",
+    "local_incidencia": "Endereço do Tomador/Adquirente",
+    "cd_local_incidencia": 2,
+    "cd_local_fornecimento_dfe": 2,
+    "dth_ini_vig": "2026-01-01",
+    "dth_fim_vig": "2026-12-06",
     "imovel_obrigatorio": false
   },
   {
@@ -155,8 +205,28 @@
     "local_incidencia": "Local da Prestação",
     "cd_local_incidencia": 4,
     "cd_local_fornecimento_dfe": 2,
-    "dth_ini_vig": "2026-12-01",
+    "dth_ini_vig": "2026-12-07",
     "dth_fim_vig": null,
+    "imovel_obrigatorio": false
+  },
+  {
+    "cIndOp": "030103",
+    "tipo_operacao": "Serviço prestado fisicamente sobre a pessoa ou fruído presencialmente por pessoa física",
+    "local_incidencia": "Endereço do Destinatário",
+    "cd_local_incidencia": 1,
+    "cd_local_fornecimento_dfe": 3,
+    "dth_ini_vig": "2026-01-01",
+    "dth_fim_vig": "2026-12-06",
+    "imovel_obrigatorio": false
+  },
+  {
+    "cIndOp": "030104",
+    "tipo_operacao": "Serviço prestado fisicamente sobre a pessoa ou fruído presencialmente por pessoa física",
+    "local_incidencia": "Local da Prestação",
+    "cd_local_incidencia": 4,
+    "cd_local_fornecimento_dfe": 1,
+    "dth_ini_vig": "2026-01-01",
+    "dth_fim_vig": "2026-12-06",
     "imovel_obrigatorio": false
   },
   {
@@ -165,7 +235,17 @@
     "local_incidencia": "Local do Evento",
     "cd_local_incidencia": 5,
     "cd_local_fornecimento_dfe": 13,
-    "dth_ini_vig": "2026-12-01",
+    "dth_ini_vig": "2026-01-01",
+    "dth_fim_vig": "2026-12-06",
+    "imovel_obrigatorio": false
+  },
+  {
+    "cIndOp": "040101",
+    "tipo_operacao": "Serviço de planejamento, organização e administração de feiras, exposições, congressos, espetáculos, exibições e congêneres",
+    "local_incidencia": "Local do Evento",
+    "cd_local_incidencia": 5,
+    "cd_local_fornecimento_dfe": 13,
+    "dth_ini_vig": "2026-12-07",
     "dth_fim_vig": null,
     "imovel_obrigatorio": false
   },
@@ -175,8 +255,28 @@
     "local_incidencia": "Estabelecimento do Prestador/Fornecedor",
     "cd_local_incidencia": 3,
     "cd_local_fornecimento_dfe": 5,
-    "dth_ini_vig": "2026-12-01",
+    "dth_ini_vig": "2026-01-01",
+    "dth_fim_vig": "2026-12-06",
+    "imovel_obrigatorio": false
+  },
+  {
+    "cIndOp": "050101",
+    "tipo_operacao": "Serviço prestado fisicamente sobre bem móvel material",
+    "local_incidencia": "Estabelecimento do Prestador/Fornecedor",
+    "cd_local_incidencia": 3,
+    "cd_local_fornecimento_dfe": 5,
+    "dth_ini_vig": "2026-12-07",
     "dth_fim_vig": null,
+    "imovel_obrigatorio": false
+  },
+  {
+    "cIndOp": "050102",
+    "tipo_operacao": "Serviço prestado fisicamente sobre bem móvel material",
+    "local_incidencia": "Endereço do Tomador/Adquirente",
+    "cd_local_incidencia": 2,
+    "cd_local_fornecimento_dfe": 2,
+    "dth_ini_vig": "2026-01-01",
+    "dth_fim_vig": "2026-12-06",
     "imovel_obrigatorio": false
   },
   {
@@ -185,8 +285,28 @@
     "local_incidencia": "Local da Prestação",
     "cd_local_incidencia": 4,
     "cd_local_fornecimento_dfe": 2,
-    "dth_ini_vig": "2026-12-01",
+    "dth_ini_vig": "2026-12-07",
     "dth_fim_vig": null,
+    "imovel_obrigatorio": false
+  },
+  {
+    "cIndOp": "050103",
+    "tipo_operacao": "Serviço prestado fisicamente sobre bem móvel material",
+    "local_incidencia": "Endereço do Destinatário",
+    "cd_local_incidencia": 1,
+    "cd_local_fornecimento_dfe": 3,
+    "dth_ini_vig": "2026-01-01",
+    "dth_fim_vig": "2026-12-06",
+    "imovel_obrigatorio": false
+  },
+  {
+    "cIndOp": "050104",
+    "tipo_operacao": "Serviço prestado fisicamente sobre bem móvel material",
+    "local_incidencia": "Local da Prestação",
+    "cd_local_incidencia": 4,
+    "cd_local_fornecimento_dfe": 1,
+    "dth_ini_vig": "2026-01-01",
+    "dth_fim_vig": "2026-12-06",
     "imovel_obrigatorio": false
   },
   {
@@ -195,7 +315,17 @@
     "local_incidencia": "Local da Prestação",
     "cd_local_incidencia": 4,
     "cd_local_fornecimento_dfe": 6,
-    "dth_ini_vig": "2026-12-01",
+    "dth_ini_vig": "2026-01-01",
+    "dth_fim_vig": "2026-12-06",
+    "imovel_obrigatorio": false
+  },
+  {
+    "cIndOp": "050201",
+    "tipo_operacao": "Serviços portuários",
+    "local_incidencia": "Local da Prestação",
+    "cd_local_incidencia": 4,
+    "cd_local_fornecimento_dfe": 6,
+    "dth_ini_vig": "2026-12-07",
     "dth_fim_vig": null,
     "imovel_obrigatorio": false
   },
@@ -205,7 +335,17 @@
     "local_incidencia": "Local da Prestação",
     "cd_local_incidencia": 4,
     "cd_local_fornecimento_dfe": 9,
-    "dth_ini_vig": "2026-12-01",
+    "dth_ini_vig": "2026-01-01",
+    "dth_fim_vig": "2026-12-06",
+    "imovel_obrigatorio": false
+  },
+  {
+    "cIndOp": "060101",
+    "tipo_operacao": "Serviço de transporte de passageiros",
+    "local_incidencia": "Local da Prestação",
+    "cd_local_incidencia": 4,
+    "cd_local_fornecimento_dfe": 9,
+    "dth_ini_vig": "2026-12-07",
     "dth_fim_vig": null,
     "imovel_obrigatorio": false
   },
@@ -215,7 +355,17 @@
     "local_incidencia": "Local da Prestação",
     "cd_local_incidencia": 4,
     "cd_local_fornecimento_dfe": 4,
-    "dth_ini_vig": "2026-12-01",
+    "dth_ini_vig": "2026-01-01",
+    "dth_fim_vig": "2026-12-06",
+    "imovel_obrigatorio": false
+  },
+  {
+    "cIndOp": "070101",
+    "tipo_operacao": "Serviço de transporte de carga",
+    "local_incidencia": "Local da Prestação",
+    "cd_local_incidencia": 4,
+    "cd_local_fornecimento_dfe": 4,
+    "dth_ini_vig": "2026-12-07",
     "dth_fim_vig": null,
     "imovel_obrigatorio": false
   },
@@ -225,7 +375,17 @@
     "local_incidencia": "Local da Prestação",
     "cd_local_incidencia": 4,
     "cd_local_fornecimento_dfe": 8,
-    "dth_ini_vig": "2026-12-01",
+    "dth_ini_vig": "2026-01-01",
+    "dth_fim_vig": "2026-12-06",
+    "imovel_obrigatorio": false
+  },
+  {
+    "cIndOp": "070102",
+    "tipo_operacao": "Serviço de transporte de carga",
+    "local_incidencia": "Local da Prestação",
+    "cd_local_incidencia": 4,
+    "cd_local_fornecimento_dfe": 8,
+    "dth_ini_vig": "2026-12-07",
     "dth_fim_vig": null,
     "imovel_obrigatorio": false
   },
@@ -235,7 +395,17 @@
     "local_incidencia": "Localização do Trecho",
     "cd_local_incidencia": 7,
     "cd_local_fornecimento_dfe": 7,
-    "dth_ini_vig": "2026-12-01",
+    "dth_ini_vig": "2026-01-01",
+    "dth_fim_vig": "2026-12-06",
+    "imovel_obrigatorio": false
+  },
+  {
+    "cIndOp": "080101",
+    "tipo_operacao": "Serviço de exploração de via",
+    "local_incidencia": "Localização do Trecho",
+    "cd_local_incidencia": 7,
+    "cd_local_fornecimento_dfe": 7,
+    "dth_ini_vig": "2026-12-07",
     "dth_fim_vig": null,
     "imovel_obrigatorio": false
   },
@@ -245,7 +415,7 @@
     "local_incidencia": "NÃO DEFINIDO",
     "cd_local_incidencia": null,
     "cd_local_fornecimento_dfe": 22,
-    "dth_ini_vig": "2026-12-01",
+    "dth_ini_vig": "2026-12-07",
     "dth_fim_vig": null,
     "imovel_obrigatorio": false
   },
@@ -255,7 +425,7 @@
     "local_incidencia": "NÃO DEFINIDO",
     "cd_local_incidencia": null,
     "cd_local_fornecimento_dfe": 23,
-    "dth_ini_vig": "2026-12-01",
+    "dth_ini_vig": "2026-12-07",
     "dth_fim_vig": null,
     "imovel_obrigatorio": false
   },
@@ -265,7 +435,17 @@
     "local_incidencia": "Endereço do Tomador/Adquirente",
     "cd_local_incidencia": 2,
     "cd_local_fornecimento_dfe": 11,
-    "dth_ini_vig": "2026-12-01",
+    "dth_ini_vig": "2026-01-01",
+    "dth_fim_vig": "2026-12-06",
+    "imovel_obrigatorio": false
+  },
+  {
+    "cIndOp": "100101",
+    "tipo_operacao": "Cessão de espaço para prestação de serviços publicitários, em operações onerosas",
+    "local_incidencia": "Endereço do Tomador/Adquirente",
+    "cd_local_incidencia": 2,
+    "cd_local_fornecimento_dfe": 11,
+    "dth_ini_vig": "2026-12-07",
     "dth_fim_vig": null,
     "imovel_obrigatorio": false
   },
@@ -275,7 +455,17 @@
     "local_incidencia": "Endereço do Destinatário",
     "cd_local_incidencia": 1,
     "cd_local_fornecimento_dfe": 10,
-    "dth_ini_vig": "2026-12-01",
+    "dth_ini_vig": "2026-01-01",
+    "dth_fim_vig": "2026-12-06",
+    "imovel_obrigatorio": false
+  },
+  {
+    "cIndOp": "100102",
+    "tipo_operacao": "Cessão de espaço para prestação de serviços publicitários, em operações onerosas",
+    "local_incidencia": "Endereço do Destinatário",
+    "cd_local_incidencia": 1,
+    "cd_local_fornecimento_dfe": 10,
+    "dth_ini_vig": "2026-12-07",
     "dth_fim_vig": null,
     "imovel_obrigatorio": false
   },
@@ -285,7 +475,17 @@
     "local_incidencia": "Endereço do Destinatário",
     "cd_local_incidencia": 1,
     "cd_local_fornecimento_dfe": 12,
-    "dth_ini_vig": "2026-12-01",
+    "dth_ini_vig": "2026-01-01",
+    "dth_fim_vig": "2026-12-06",
+    "imovel_obrigatorio": false
+  },
+  {
+    "cIndOp": "100201",
+    "tipo_operacao": "Cessão de espaço para prestação de serviços publicitários, em operações não onerosas",
+    "local_incidencia": "Endereço do Destinatário",
+    "cd_local_incidencia": 1,
+    "cd_local_fornecimento_dfe": 12,
+    "dth_ini_vig": "2026-12-07",
     "dth_fim_vig": null,
     "imovel_obrigatorio": false
   },
@@ -295,7 +495,17 @@
     "local_incidencia": "Endereço do Tomador/Adquirente",
     "cd_local_incidencia": 2,
     "cd_local_fornecimento_dfe": 11,
-    "dth_ini_vig": "2026-12-01",
+    "dth_ini_vig": "2026-01-01",
+    "dth_fim_vig": "2026-12-06",
+    "imovel_obrigatorio": false
+  },
+  {
+    "cIndOp": "100301",
+    "tipo_operacao": "Demais serviços, em operações onerosas",
+    "local_incidencia": "Endereço do Tomador/Adquirente",
+    "cd_local_incidencia": 2,
+    "cd_local_fornecimento_dfe": 11,
+    "dth_ini_vig": "2026-12-07",
     "dth_fim_vig": null,
     "imovel_obrigatorio": false
   },
@@ -305,7 +515,17 @@
     "local_incidencia": "Endereço do Destinatário",
     "cd_local_incidencia": 1,
     "cd_local_fornecimento_dfe": 10,
-    "dth_ini_vig": "2026-12-01",
+    "dth_ini_vig": "2026-01-01",
+    "dth_fim_vig": "2026-12-06",
+    "imovel_obrigatorio": false
+  },
+  {
+    "cIndOp": "100302",
+    "tipo_operacao": "Demais serviços, em operações onerosas",
+    "local_incidencia": "Endereço do Destinatário",
+    "cd_local_incidencia": 1,
+    "cd_local_fornecimento_dfe": 10,
+    "dth_ini_vig": "2026-12-07",
     "dth_fim_vig": null,
     "imovel_obrigatorio": false
   },
@@ -315,8 +535,28 @@
     "local_incidencia": "Endereço do Destinatário",
     "cd_local_incidencia": 1,
     "cd_local_fornecimento_dfe": 12,
-    "dth_ini_vig": "2026-12-01",
+    "dth_ini_vig": "2026-01-01",
+    "dth_fim_vig": "2026-12-06",
+    "imovel_obrigatorio": false
+  },
+  {
+    "cIndOp": "100401",
+    "tipo_operacao": "Demais serviços, em operações não onerosas",
+    "local_incidencia": "Endereço do Destinatário",
+    "cd_local_incidencia": 1,
+    "cd_local_fornecimento_dfe": 12,
+    "dth_ini_vig": "2026-12-07",
     "dth_fim_vig": null,
+    "imovel_obrigatorio": false
+  },
+  {
+    "cIndOp": "100501",
+    "tipo_operacao": "Demais bens móveis imateriais, inclusive direitos, em operações onerosas",
+    "local_incidencia": "Endereço do Tomador/Adquirente",
+    "cd_local_incidencia": 2,
+    "cd_local_fornecimento_dfe": 11,
+    "dth_ini_vig": "2026-01-01",
+    "dth_fim_vig": "2026-12-06",
     "imovel_obrigatorio": false
   },
   {
@@ -325,8 +565,18 @@
     "local_incidencia": "Endereço do Tomador/Adquirente",
     "cd_local_incidencia": 2,
     "cd_local_fornecimento_dfe": 11,
-    "dth_ini_vig": "2026-12-01",
+    "dth_ini_vig": "2026-12-07",
     "dth_fim_vig": null,
+    "imovel_obrigatorio": false
+  },
+  {
+    "cIndOp": "100502",
+    "tipo_operacao": "Demais bens móveis imateriais, inclusive direitos, em operações onerosas",
+    "local_incidencia": "Endereço do Destinatário",
+    "cd_local_incidencia": 1,
+    "cd_local_fornecimento_dfe": 10,
+    "dth_ini_vig": "2026-01-01",
+    "dth_fim_vig": "2026-12-06",
     "imovel_obrigatorio": false
   },
   {
@@ -335,8 +585,18 @@
     "local_incidencia": "Endereço do Destinatário",
     "cd_local_incidencia": 1,
     "cd_local_fornecimento_dfe": 10,
-    "dth_ini_vig": "2026-12-01",
+    "dth_ini_vig": "2026-12-07",
     "dth_fim_vig": null,
+    "imovel_obrigatorio": false
+  },
+  {
+    "cIndOp": "100601",
+    "tipo_operacao": "Demais bens móveis imateriais, inclusive direitos, em operações não onerosas",
+    "local_incidencia": "Endereço do Destinatário",
+    "cd_local_incidencia": 1,
+    "cd_local_fornecimento_dfe": 12,
+    "dth_ini_vig": "2026-01-01",
+    "dth_fim_vig": "2026-12-06",
     "imovel_obrigatorio": false
   },
   {
@@ -345,7 +605,7 @@
     "local_incidencia": "Endereço do Destinatário",
     "cd_local_incidencia": 1,
     "cd_local_fornecimento_dfe": 12,
-    "dth_ini_vig": "2026-12-01",
+    "dth_ini_vig": "2026-12-07",
     "dth_fim_vig": null,
     "imovel_obrigatorio": false
   },
@@ -355,7 +615,7 @@
     "local_incidencia": "NÃO DEFINIDO",
     "cd_local_incidencia": null,
     "cd_local_fornecimento_dfe": 24,
-    "dth_ini_vig": "2026-12-01",
+    "dth_ini_vig": "2026-12-07",
     "dth_fim_vig": null,
     "imovel_obrigatorio": false
   },
@@ -365,7 +625,7 @@
     "local_incidencia": "NÃO DEFINIDO",
     "cd_local_incidencia": null,
     "cd_local_fornecimento_dfe": 25,
-    "dth_ini_vig": "2026-12-01",
+    "dth_ini_vig": "2026-12-07",
     "dth_fim_vig": null,
     "imovel_obrigatorio": false
   },
@@ -375,7 +635,7 @@
     "local_incidencia": "NÃO DEFINIDO",
     "cd_local_incidencia": null,
     "cd_local_fornecimento_dfe": 26,
-    "dth_ini_vig": "2026-12-01",
+    "dth_ini_vig": "2026-12-07",
     "dth_fim_vig": null,
     "imovel_obrigatorio": false
   },
@@ -385,7 +645,7 @@
     "local_incidencia": "NÃO DEFINIDO",
     "cd_local_incidencia": null,
     "cd_local_fornecimento_dfe": 27,
-    "dth_ini_vig": "2026-12-01",
+    "dth_ini_vig": "2026-12-07",
     "dth_fim_vig": null,
     "imovel_obrigatorio": false
   },
@@ -395,7 +655,7 @@
     "local_incidencia": "NÃO DEFINIDO",
     "cd_local_incidencia": null,
     "cd_local_fornecimento_dfe": 28,
-    "dth_ini_vig": "2026-12-01",
+    "dth_ini_vig": "2026-12-07",
     "dth_fim_vig": null,
     "imovel_obrigatorio": false
   }
