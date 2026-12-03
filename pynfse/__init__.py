@@ -33,6 +33,12 @@ from pynfse.cliente_http import ClienteHttp
 from pynfse.cliente_nfse import ClienteNfseNacional, EndpointsNfse, FalhaAutenticacaoError
 from pynfse.danfse_generator import DanfseGenerator
 from pynfse.html_to_xml import converter_arquivo_html_para_xml, converter_html_para_xml
+from pynfse.portal_emitter import (
+    DadosEmissaoPortal,
+    EmissorPortalNfse,
+    ErroPortalEmissaoError,
+    ResultadoEmissaoPortal,
+)
 from pynfse.utils import clean_digits, format_currency, format_date, parse_currency, parse_datetime
 from pynfse.xml_parser import extrair_dados_nfse
 
@@ -71,6 +77,10 @@ __all__ = [
     "DanfseGenerator",
     "converter_html_para_xml",
     "converter_arquivo_html_para_xml",
+    "EmissorPortalNfse",
+    "DadosEmissaoPortal",
+    "ResultadoEmissaoPortal",
+    "ErroPortalEmissaoError",
     "extrair_dados_nfse",
     "clean_digits",
     "format_currency",
