@@ -29,13 +29,13 @@ class ErroPortalEmissaoError(Exception):
     """Erro retornado pelo Portal Nacional durante o fluxo de emissão da DPS."""
 
     def __init__(
-        self,
-        mensagem: str,
-        etapa: str = "",
-        erros_validacao: Optional[List[str]] = None,
-        idr: Optional[str] = None,
-        url_atual: Optional[str] = None,
-        html_snippet: Optional[str] = None,
+            self,
+            mensagem: str,
+            etapa: str = "",
+            erros_validacao: Optional[List[str]] = None,
+            idr: Optional[str] = None,
+            url_atual: Optional[str] = None,
+            html_snippet: Optional[str] = None,
     ) -> None:
         super().__init__(mensagem)
         self.etapa = etapa
@@ -273,10 +273,10 @@ class EmissorPortalNfse:
     API_BUSCAR_SERVICO = f"{BASE}/emissornacional/api/emissaodps/BuscarNomeServico"
 
     def __init__(
-        self,
-        cliente: ClienteNfseNacional,
-        on_log: Optional[Callable[[str], None]] = None,
-        verbose: bool = False,
+            self,
+            cliente: ClienteNfseNacional,
+            on_log: Optional[Callable[[str], None]] = None,
+            verbose: bool = False,
     ) -> None:
         self.cliente = cliente
         self.http = cliente.http
@@ -412,10 +412,10 @@ class EmissorPortalNfse:
                 if estab.get("OpcaoSimplesNacional") is not None and not sn_data:
                     info["opcao_sn"] = str(estab["OpcaoSimplesNacional"])
                 end = (
-                    cad.get("InfoEndereco")
-                    or cad.get("EnderecoNacional")
-                    or cad.get("Endereco")
-                    or {}
+                        cad.get("InfoEndereco")
+                        or cad.get("EnderecoNacional")
+                        or cad.get("Endereco")
+                        or {}
                 )
                 if isinstance(end, dict):
                     info["cep"] = info["cep"] or _formatar_cep(str(end.get("CEP") or ""))
@@ -525,9 +525,9 @@ class EmissorPortalNfse:
         return self.emitir_nota_completa(dados, apenas_rascunho=True)
 
     def emitir_nota_completa(
-        self,
-        dados: DadosEmissaoPortal,
-        apenas_rascunho: bool = False,
+            self,
+            dados: DadosEmissaoPortal,
+            apenas_rascunho: bool = False,
     ) -> ResultadoEmissaoPortal:
         """Executa o wizard de Nota Completa do Portal Nacional.
 
@@ -576,25 +576,29 @@ class EmissorPortalNfse:
             "NumeroDPS": dados.numero_dps,
             "TipoEmitente": dados.tipo_emitente or "1",
             "Prestador.EnderecoNacional.CodigoMunicipio": prest["codigo_municipio"]
-            or payload_pessoas.get("Prestador.EnderecoNacional.CodigoMunicipio", ""),
+                                                          or payload_pessoas.get(
+                "Prestador.EnderecoNacional.CodigoMunicipio", ""),
             "Prestador.InscricaoMunicipal": prest["inscricao_municipal"]
-            or payload_pessoas.get("Prestador.InscricaoMunicipal", ""),
+                                            or payload_pessoas.get("Prestador.InscricaoMunicipal", ""),
             "Prestador.Inscricao": prest["inscricao"] or payload_pessoas.get("Prestador.Inscricao", ""),
             "Prestador.Nome": prest["nome"] or payload_pessoas.get("Prestador.Nome", ""),
             "SimplesNacional.Opcao": prest["opcao_sn"] or payload_pessoas.get("SimplesNacional.Opcao", "2"),
             "SimplesNacional.RegimeApuracaoTributosSN": prest["regime_apuracao_sn"]
-            or payload_pessoas.get("SimplesNacional.RegimeApuracaoTributosSN", ""),
+                                                        or payload_pessoas.get(
+                "SimplesNacional.RegimeApuracaoTributosSN", ""),
             "Prestador.Telefone": prest["telefone"] or payload_pessoas.get("Prestador.Telefone", ""),
             "Prestador.Email": prest["email"] or payload_pessoas.get("Prestador.Email", ""),
             "Prestador.EnderecoNacional.CEP": prest["cep"] or payload_pessoas.get("Prestador.EnderecoNacional.CEP", ""),
             "Prestador.EnderecoNacional.Logradouro": prest["logradouro"]
-            or payload_pessoas.get("Prestador.EnderecoNacional.Logradouro", ""),
+                                                     or payload_pessoas.get("Prestador.EnderecoNacional.Logradouro",
+                                                                            ""),
             "Prestador.EnderecoNacional.Numero": prest["numero"]
-            or payload_pessoas.get("Prestador.EnderecoNacional.Numero", ""),
+                                                 or payload_pessoas.get("Prestador.EnderecoNacional.Numero", ""),
             "Prestador.EnderecoNacional.Complemento": prest["complemento"]
-            or payload_pessoas.get("Prestador.EnderecoNacional.Complemento", ""),
+                                                      or payload_pessoas.get("Prestador.EnderecoNacional.Complemento",
+                                                                             ""),
             "Prestador.EnderecoNacional.Bairro": prest["bairro"]
-            or payload_pessoas.get("Prestador.EnderecoNacional.Bairro", ""),
+                                                 or payload_pessoas.get("Prestador.EnderecoNacional.Bairro", ""),
             "Tomador.LocalDomicilio": tom["local_domicilio"],
             "Tomador.Inscricao": tom["inscricao"],
             "Tomador.InscricaoMunicipal": tom["inscricao_municipal"],
@@ -681,7 +685,7 @@ class EmissorPortalNfse:
             "ServicoPrestado.CodigoComplementarMunicipalObrigatorio": payload_servico.get(
                 "ServicoPrestado.CodigoComplementarMunicipalObrigatorio"
             )
-            or "false",
+                                                                      or "false",
             "ServicoPrestado.CodigoComplementarMunicipal": dados.codigo_complementar_municipal,
             "ServicoPrestado.Descricao": dados.descricao_servico,
             "ServicoPrestado.CodigoNBS": clean_digits(dados.codigo_nbs) if dados.codigo_nbs else "",
@@ -769,7 +773,7 @@ class EmissorPortalNfse:
         )
 
         if resp_post_trib.status_code not in (301, 302, 303, 307, 308) or (
-            "EmitirNFSe" not in location_3 and "NFSe" not in location_3
+                "EmitirNFSe" not in location_3 and "NFSe" not in location_3
         ):
             soup_err = BeautifulSoup(resp_post_trib.content, "html.parser")
             erros = _extrair_erros_validacao(soup_err)
