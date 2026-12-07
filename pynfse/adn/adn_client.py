@@ -18,7 +18,7 @@ from typing import Any, AsyncIterator, Dict, Optional
 
 import httpx2 as httpx
 
-from pynfse.utils import clean_digits
+from pynfse.utils import clean_alnum, clean_digits
 
 
 class AdnNfseClient:
@@ -293,7 +293,7 @@ class AdnNfseClient:
         enviar_gzip_json: bool = True,
     ) -> Dict[str, Any]:
         """Envia pedido de registro de evento (cancelamento e101101 ou substituição e105102) ao ADN/Sefin Nacional."""
-        chave_limpa = clean_digits(chave_nfse)
+        chave_limpa = clean_alnum(chave_nfse)
         url = (
             f"{self.base_url}/nfse/{chave_limpa}/eventos" if len(chave_limpa) == 50 else f"{self.base_url}/pedRegEvento"
         )
@@ -336,8 +336,8 @@ class AdnNfseClient:
             }
 
     async def consultar_nfse(self, chave_acesso: str) -> Dict[str, Any]:
-        """Consulta NFS-e pela chave de 50 dígitos no ADN/Sefin Nacional."""
-        chave_limpa = clean_digits(chave_acesso)
+        """Consulta NFS-e pela chave de 50 caracteres (numérica ou alfanumérica NT 009) no ADN/Sefin Nacional."""
+        chave_limpa = clean_alnum(chave_acesso)
         url = f"{self.base_url}/nfse/{chave_limpa}"
         try:
             status_code, conteudo = await self._get_json_ou_texto(url)
@@ -365,8 +365,8 @@ class AdnNfseClient:
             return {"sucesso": False, "status_code": 500, "id_dps": id_limpo, "erro": str(exc)}
 
     async def consultar_eventos(self, chave_acesso: str) -> Dict[str, Any]:
-        """Consulta os eventos vinculados a uma NFS-e pela chave de 50 dígitos."""
-        chave_limpa = clean_digits(chave_acesso)
+        """Consulta os eventos vinculados a uma NFS-e pela chave de 50 caracteres."""
+        chave_limpa = clean_alnum(chave_acesso)
         url = f"{self.base_url}/nfse/{chave_limpa}/eventos"
         try:
             status_code, eventos = await self._get_json_ou_texto(url)
@@ -381,7 +381,7 @@ class AdnNfseClient:
 
     async def listar_dfe_adn(self, cnpj: str, ultimo_nsu: int = 0) -> Dict[str, Any]:
         """Consulta a distribuição de DF-e por NSU no ADN (/contribuintes/DFe/{nsu}?cnpj=...)."""
-        cnpj_limpo = clean_digits(cnpj)
+        cnpj_limpo = clean_alnum(cnpj)
         nsu_str = str(max(0, int(ultimo_nsu))).zfill(20)
         url = f"{self.adn_url}/contribuintes/DFe/{nsu_str}"
         try:
@@ -406,7 +406,7 @@ class AdnNfseClient:
 
     async def baixar_danfse(self, chave_acesso: str) -> Dict[str, Any]:
         """Baixa o PDF do DANFSe diretamente da API do ADN (/danfse/{chave})."""
-        chave_limpa = clean_digits(chave_acesso)
+        chave_limpa = clean_alnum(chave_acesso)
         url = f"{self.adn_url}/danfse/{chave_limpa}"
         try:
             async with self._client_session() as client:

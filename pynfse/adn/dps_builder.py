@@ -20,7 +20,7 @@ from pynfse.adn.schemas import (
     Tomador,
 )
 from pynfse.constants import NS_NFSE
-from pynfse.utils import clean_digits
+from pynfse.utils import clean_alnum, clean_digits
 
 
 def _sub(parent: etree._Element, tag: str, text: Optional[Any] = None) -> etree._Element:
@@ -44,7 +44,7 @@ def formatar_id_dps(
     Inscrição Federal(14 - CPF completado com 000 à esquerda) + Série DPS(5) + Núm. DPS(15)
     """
     c_mun = clean_digits(cod_municipio or "3201308").zfill(7)[:7]
-    doc = clean_digits(documento_emitente)
+    doc = clean_alnum(documento_emitente)
     tp_insc = "1" if len(doc) == 11 else "2"
     insc_fed = doc.zfill(14)[:14]
     serie_num = clean_digits(serie_dps or "900").zfill(5)[:5]
@@ -210,7 +210,7 @@ def build_dps_xml_from_schema(dps: DPS) -> str:
     if tp_emit in ("2", "3") and prestador.c_motivo_emis_ti:
         _sub(inf_dps, "cMotivoEmisTI", str(prestador.c_motivo_emis_ti))
         if str(prestador.c_motivo_emis_ti) == "4" and prestador.ch_nfse_rej:
-            _sub(inf_dps, "chNFSeRej", clean_digits(prestador.ch_nfse_rej))
+            _sub(inf_dps, "chNFSeRej", clean_alnum(prestador.ch_nfse_rej))
 
     _sub(inf_dps, "cLocEmi", c_mun_emi)
 
@@ -425,7 +425,7 @@ def build_dps_xml_from_schema(dps: DPS) -> str:
             g_ref_el = _sub(ibscbs_el, "gRefNFSe")
             refs = servico.refNFSe if isinstance(servico.refNFSe, list) else [servico.refNFSe]
             for ref_key in refs:
-                _sub(g_ref_el, "refNFSe", clean_digits(ref_key))
+                _sub(g_ref_el, "refNFSe", clean_alnum(ref_key))
 
         if servico.tpEnteGov is not None or (reforma.get("compras_governamentais") or {}).get("tpEnteGov") is not None:
             tp_gov = (

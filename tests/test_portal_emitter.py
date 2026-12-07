@@ -344,7 +344,7 @@ def test_cancelar_nfse_portal_rejeitado_e_validacoes() -> None:
     cliente = ClienteNfseNacional(usuario="53890961000185", senha="segredo")
     emissor = EmissorPortalNfse(cliente)
 
-    with pytest.raises(ValueError, match="50 dígitos"):
+    with pytest.raises(ValueError, match="50 caracteres"):
         emissor.cancelar_nfse("123", "1", "Justificativa longa suficiente")
     with pytest.raises(ValueError, match="motivo_codigo"):
         emissor.cancelar_nfse(chave_50, "7", "Justificativa longa suficiente")

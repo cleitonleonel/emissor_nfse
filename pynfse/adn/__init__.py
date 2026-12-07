@@ -43,6 +43,7 @@ from pynfse.adn.catalog_updater import (
 from pynfse.adn.dps_builder import (
     build_dps_xml,
     build_dps_xml_from_schema,
+    clean_alnum,
     clean_digits,
     converter_xml_dps_layout_nt,
     formatar_id_dps,
@@ -87,6 +88,7 @@ __all__ = [
     "build_dps_xml",
     "build_dps_xml_from_schema",
     "converter_xml_dps_layout_nt",
+    "clean_alnum",
     "clean_digits",
     "formatar_id_dps",
     "build_evento_cancelamento_xml",

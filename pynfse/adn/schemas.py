@@ -13,6 +13,7 @@ from typing import Any, Dict, List, Optional
 
 from pydantic import AliasChoices, BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from pynfse.utils import clean_alnum as _clean_alnum
 from pynfse.utils import clean_digits as _clean_digits
 
 
@@ -124,7 +125,7 @@ class Prestador(BaseModel):
 
     @property
     def documento_limpo(self) -> str:
-        return _clean_digits(self.cnpj or self.cpf or self.documento or "")
+        return _clean_alnum(self.cnpj or self.cpf or self.documento or "")
 
     @property
     def op_simp_nac(self) -> str:
@@ -170,7 +171,7 @@ class Tomador(BaseModel):
 
     @property
     def documento_limpo(self) -> str:
-        return _clean_digits(self.documento or self.cnpj or self.cpf or "")
+        return _clean_alnum(self.documento or self.cnpj or self.cpf or "")
 
 
 class Intermediario(BaseModel):
@@ -185,7 +186,7 @@ class Intermediario(BaseModel):
 
     @property
     def documento_limpo(self) -> str:
-        return _clean_digits(self.documento or self.cnpj or self.cpf or "")
+        return _clean_alnum(self.documento or self.cnpj or self.cpf or "")
 
 
 class Servico(BaseModel):

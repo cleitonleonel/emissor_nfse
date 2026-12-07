@@ -102,3 +102,36 @@ def test_xml_helpers():
     doc_root_cpf = ET.Element("toma")
     append_documento_xml(doc_root_cpf, "123.456.789-01")
     assert doc_root_cpf.find("CPF").text == "12345678901"
+
+
+def test_nt009_cnpj_e_chave_alfanumericos():
+    from pynfse.adn.dps_builder import formatar_id_dps
+    from pynfse.adn.evento_builder import build_evento_cancelamento_xml
+    from pynfse.portal_emitter import _extrair_chave_acesso
+    from pynfse.utils import clean_alnum, format_cnpj_cpf
+
+    cnpj_alnum = "12.abc.345/0001-99"
+    assert clean_alnum(cnpj_alnum) == "12ABC345000199"
+    assert format_cnpj_cpf("12abc345000199") == "12.ABC.345/0001-99"
+
+    doc_root = ET.Element("toma")
+    append_documento_xml(doc_root, cnpj_alnum)
+    assert doc_root.find("CNPJ").text == "12ABC345000199"
+
+    id_dps = formatar_id_dps("3201308", cnpj_alnum, "900", 1)
+    assert id_dps == "DPS3201308212ABC34500019900900000000000000001"
+    assert len(id_dps) == 45
+
+    chave_v102 = "32013082212ABC34500019900000000000242612009001A2B3"
+    assert len(chave_v102) == 50
+    xml_canc = build_evento_cancelamento_xml(
+        chave_nfse=chave_v102,
+        documento_autor=cnpj_alnum,
+        motivo_codigo=1,
+        motivo_descricao="Cancelamento teste NT 009 alfanumérico.",
+    )
+    assert f"<chNFSe>{chave_v102}</chNFSe>" in xml_canc
+    assert "<CNPJAutor>12ABC345000199</CNPJAutor>" in xml_canc
+
+    html = f'<a href="/EmissorNacional/Notas/Download/NFSe/{chave_v102}">XML</a>'
+    assert _extrair_chave_acesso(html) == chave_v102

@@ -20,7 +20,7 @@ from bs4 import BeautifulSoup
 
 from pynfse.cliente_nfse import ClienteNfseNacional, EndpointsNfse, FalhaAutenticacaoError
 from pynfse.constants import resolver_municipio_ibge
-from pynfse.utils import clean_digits, format_cnpj_cpf, format_date
+from pynfse.utils import clean_alnum, clean_digits, format_cnpj_cpf, format_date
 
 logger = logging.getLogger(__name__)
 
@@ -256,11 +256,11 @@ def _extrair_erros_validacao(soup: BeautifulSoup) -> List[str]:
 
 
 def _extrair_chave_acesso(html_text: str) -> Optional[str]:
-    """Procura chave de acesso de NFS-e (50 dígitos) no HTML da página de confirmação."""
-    # Links de download: /EmissorNacional/Notas/Download/NFSe/<50 digitos>
-    m_link = re.search(r"/Download/(?:NFSe|DANFSe)/(\d{50})", html_text)
+    """Procura chave de acesso de NFS-e (50 caracteres, numérica v1.01 ou alfanumérica v1.02 NT 009) no HTML."""
+    # Links de download: /EmissorNacional/Notas/Download/NFSe/<50 chars>
+    m_link = re.search(r"/Download/(?:NFSe|DANFSe)/([0-9A-Za-z]{50})", html_text)
     if m_link:
-        return m_link.group(1)
+        return m_link.group(1).upper()
 
     m_chave = re.search(r"\b(\d{50})\b", html_text)
     if m_chave:
@@ -354,7 +354,7 @@ class EmissorPortalNfse:
 
     def _enriquecer_prestador(self, dados: DadosEmissaoPortal, data_comp: str) -> Dict[str, str]:
         """Consulta dados do prestador no portal para preencher campos omitidos."""
-        insc_digits = clean_digits(dados.prestador_inscricao or self.cliente.obter_cnpj() or self.cliente.usuario)
+        insc_digits = clean_alnum(dados.prestador_inscricao or self.cliente.obter_cnpj() or self.cliente.usuario)
         tp_insc = "CPF" if len(insc_digits) == 11 else "CNPJ"
         cod_mun = clean_digits(dados.prestador_codigo_municipio or dados.codigo_municipio_prestacao)
 
@@ -445,7 +445,7 @@ class EmissorPortalNfse:
 
     def _enriquecer_tomador(self, dados: DadosEmissaoPortal, data_comp: str) -> Dict[str, str]:
         """Consulta dados do tomador PJ na API interna do portal se faltar nome/endereço."""
-        insc_digits = clean_digits(dados.tomador_inscricao)
+        insc_digits = clean_alnum(dados.tomador_inscricao)
         info: Dict[str, str] = {
             "local_domicilio": str(dados.tomador_local_domicilio if insc_digits else 0),
             "inscricao": format_cnpj_cpf(insc_digits) if insc_digits else "",
@@ -992,9 +992,9 @@ class EmissorPortalNfse:
         import requests as _requests
 
         self._logs = []
-        chave_limpa = clean_digits(chave_acesso or "")
+        chave_limpa = clean_alnum(chave_acesso or "")
         if len(chave_limpa) != 50:
-            raise ValueError(f"chave_acesso deve conter exatamente 50 dígitos (recebido: {len(chave_limpa)}).")
+            raise ValueError(f"chave_acesso deve conter exatamente 50 caracteres (recebido: {len(chave_limpa)}).")
 
         motivo = str(motivo_codigo or "1").strip()
         if motivo not in {"1", "2", "9"}:

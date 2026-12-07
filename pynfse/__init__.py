@@ -40,7 +40,7 @@ from pynfse.portal_emitter import (
     ResultadoCancelamentoPortal,
     ResultadoEmissaoPortal,
 )
-from pynfse.utils import clean_digits, format_currency, format_date, parse_currency, parse_datetime
+from pynfse.utils import clean_alnum, clean_digits, format_currency, format_date, parse_currency, parse_datetime
 from pynfse.xml_parser import extrair_dados_nfse
 
 __all__ = [
@@ -84,6 +84,7 @@ __all__ = [
     "ResultadoCancelamentoPortal",
     "ErroPortalEmissaoError",
     "extrair_dados_nfse",
+    "clean_alnum",
     "clean_digits",
     "format_currency",
     "parse_currency",

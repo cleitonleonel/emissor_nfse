@@ -111,13 +111,20 @@ def format_percent(val: float | int | Decimal | str) -> str:
     return f"{num:,.2f}%".replace(",", "X").replace(".", ",").replace("X", ".")
 
 
+def clean_alnum(val: Optional[Any]) -> str:
+    """Remove caracteres não alfanuméricos e converte para maiúsculas (CNPJ alfanumérico / Chave v1.02 NT 009)."""
+    if val is None:
+        return ""
+    return re.sub(r"[^0-9A-Z]", "", str(val).upper())
+
+
 def format_cnpj_cpf(val: str) -> str:
-    """Formata string numérica como CNPJ (14 dígitos) ou CPF (11 dígitos)."""
-    digits = clean_digits(val)
-    if len(digits) == 14:
-        return f"{digits[:2]}.{digits[2:5]}.{digits[5:8]}/{digits[8:12]}-{digits[12:]}"
-    elif len(digits) == 11:
-        return f"{digits[:3]}.{digits[3:6]}.{digits[6:9]}-{digits[9:]}"
+    """Formata string como CNPJ (14 chars, inclusive alfanumérico NT 009) ou CPF (11 dígitos)."""
+    doc = clean_alnum(val)
+    if len(doc) == 14:
+        return f"{doc[:2]}.{doc[2:5]}.{doc[5:8]}/{doc[8:12]}-{doc[12:]}"
+    elif len(doc) == 11 and doc.isdigit():
+        return f"{doc[:3]}.{doc[3:6]}.{doc[6:9]}-{doc[9:]}"
     return val
 
 
@@ -177,8 +184,8 @@ def find_xml_float(root: Optional[ET.Element], xpath: str, default: float = 0.0)
 
 
 def append_documento_xml(parent: Any, documento: str, subelement_fn: Any = None) -> None:
-    """Adiciona a tag `<CNPJ>` ou `<CPF>` ao elemento pai conforme a quantidade de dígitos."""
-    limpo = clean_digits(documento)
+    """Adiciona a tag `<CNPJ>` (inclusive alfanumérico NT 009) ou `<CPF>` ao elemento pai."""
+    limpo = clean_alnum(documento)
     if not limpo:
         return
     if subelement_fn is None:

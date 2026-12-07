@@ -15,7 +15,7 @@ from typing import Optional
 from lxml import etree
 
 from pynfse.constants import NS_NFSE
-from pynfse.utils import clean_digits as _clean_digits
+from pynfse.utils import clean_alnum as _clean_alnum
 
 
 def _sub(parent: etree._Element, tag: str, text: Optional[str] = None) -> etree._Element:
@@ -35,11 +35,11 @@ def build_evento_cancelamento_xml(
     data_evento: Optional[str] = None,
 ) -> str:
     """Constrói o XML <pedRegEvento versao="1.01"> para o Evento e101101 (Cancelamento de NFS-e)."""
-    chave_limpa = _clean_digits(chave_nfse)
+    chave_limpa = _clean_alnum(chave_nfse)
     if len(chave_limpa) != 50:
-        raise ValueError(f"Chave da NFS-e inválida ({len(chave_limpa)} dígitos). Esperado: 50 dígitos.")
+        raise ValueError(f"Chave da NFS-e inválida ({len(chave_limpa)} caracteres). Esperado: 50 caracteres.")
 
-    doc_limpo = _clean_digits(documento_autor)
+    doc_limpo = _clean_alnum(documento_autor)
     if len(doc_limpo) not in (11, 14):
         raise ValueError("Documento do autor deve conter 11 (CPF) ou 14 dígitos (CNPJ).")
 
@@ -90,15 +90,15 @@ def build_evento_substituicao_xml(
     data_evento: Optional[str] = None,
 ) -> str:
     """Constrói o XML <pedRegEvento versao="1.01"> para o Evento e105102 (Cancelamento de NFS-e por Substituição)."""
-    chave_orig = _clean_digits(chave_nfse_substituida)
+    chave_orig = _clean_alnum(chave_nfse_substituida)
     if len(chave_orig) != 50:
-        raise ValueError(f"Chave da NFS-e substituída inválida ({len(chave_orig)} dígitos). Esperado: 50 dígitos.")
+        raise ValueError(f"Chave da NFS-e substituída inválida ({len(chave_orig)} caracteres). Esperado: 50 caracteres.")
 
-    chave_sub = _clean_digits(chave_nfse_substituta)
+    chave_sub = _clean_alnum(chave_nfse_substituta)
     if len(chave_sub) != 50:
-        raise ValueError(f"Chave da NFS-e substituta inválida ({len(chave_sub)} dígitos). Esperado: 50 dígitos.")
+        raise ValueError(f"Chave da NFS-e substituta inválida ({len(chave_sub)} caracteres). Esperado: 50 caracteres.")
 
-    doc_limpo = _clean_digits(documento_autor)
+    doc_limpo = _clean_alnum(documento_autor)
     if len(doc_limpo) not in (11, 14):
         raise ValueError("Documento do autor deve conter 11 (CPF) ou 14 dígitos (CNPJ).")
 
