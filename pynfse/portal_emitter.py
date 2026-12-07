@@ -280,6 +280,7 @@ class EmissorPortalNfse:
     URL_NFSE = f"{BASE}/EmissorNacional/DPS/NFSe"
     URL_EXCLUIR_RASCUNHO = f"{BASE}/emissornacional/Rascunhos/Excluir/"
     URL_NOTAS_EMITIDAS = f"{BASE}/EmissorNacional/Notas/Emitidas"
+    URL_MODAL_CANCELAMENTO = f"{BASE}/emissornacional/Notas/Emitidas/ModalCancelamento/"
     URL_CANCELAR_NFSE = f"{BASE}/EmissorNacional/Notas/Emitidas/CancelarNFSe"
 
     API_INFO_ESTABELECIMENTO = f"{BASE}/emissornacional/api/emissaodps/RecuperarInfoEstabelecimento"
@@ -903,19 +904,25 @@ class EmissorPortalNfse:
             logs=list(self._logs),
         )
 
-    def _localizar_link_cancelamento_nota(
+    def _localizar_chave_portal_nota(
         self,
         chave_limpa: str,
         data_inicio: Optional[str] = None,
         data_fim: Optional[str] = None,
-    ) -> tuple[str, Optional[str]]:
-        """Localiza na listagem `/EmissorNacional/Notas/Emitidas` o link/chave de cancelamento da NFS-e."""
-        tentativas_params: List[Dict[str, str]] = [{"busca": chave_limpa}]
+    ) -> str:
+        """Localiza em `/EmissorNacional/Notas/Emitidas` o atributo `data-chave` (chave cifrada do portal)."""
+        hoje = datetime.date.today()
+        inicio_mes = hoje.replace(day=1).strftime("%d/%m/%Y")
+        fim_hoje = (hoje + datetime.timedelta(days=1)).strftime("%d/%m/%Y")
+
+        tentativas_params: List[Dict[str, str]] = []
         if data_inicio and data_fim:
             tentativas_params.append({"busca": "", "datainicio": data_inicio, "datafim": data_fim})
+        tentativas_params.append({"busca": "", "datainicio": inicio_mes, "datafim": fim_hoje})
+        tentativas_params.append({"busca": chave_limpa})
         tentativas_params.append({})
 
-        ultima_url_erro: Optional[str] = None
+        encontrou_sem_botao = False
         for params in tentativas_params:
             resp = self.http.enviar_requisicao(
                 "GET",
@@ -941,40 +948,21 @@ class EmissorPortalNfse:
                         url_atual=self.URL_NOTAS_EMITIDAS,
                     )
 
-                link_cancelar = None
-                for a in tr.find_all("a"):
-                    href = str(a.get("href") or "")
-                    texto = a.get_text(" ", strip=True).lower()
-                    data_url = str(a.get("data-url") or "")
-                    if "cancelarnfse" in href.lower() or "cancelar" in texto:
-                        link_cancelar = href if href and href != "#" else data_url
-                        if link_cancelar:
-                            break
-                    if "cancelarnfse" in data_url.lower():
-                        link_cancelar = data_url
-                        break
+                chave_attr = str(tr.get("data-chave") or "").strip()
+                tem_btn_cancelar = bool(
+                    tr.find("button", class_=re.compile(r"btnCancelar", re.I))
+                    or tr.find("a", href=re.compile(r"CancelarNFSe", re.I))
+                )
+                if chave_attr and tem_btn_cancelar:
+                    return chave_attr
+                if chave_attr:
+                    encontrou_sem_botao = True
 
-                if not link_cancelar:
-                    # Alguns layouts colocam data-chave na própria <tr> ou no botão
-                    chave_attr = str(tr.get("data-chave") or "").strip()
-                    if chave_attr:
-                        return f"{self.URL_CANCELAR_NFSE}?chave={chave_attr}", chave_attr
-                    ultima_url_erro = self.URL_NOTAS_EMITIDAS
-                    continue
-
-                url_modal = urljoin(self.BASE, link_cancelar)
-                parsed = urlparse(url_modal)
-                qs = parse_qs(parsed.query)
-                chave_portal = (qs.get("chave") or qs.get("Chave") or [None])[0]
-                if not chave_portal and "/CancelarNFSe/" in parsed.path:
-                    chave_portal = parsed.path.rstrip("/").split("/")[-1]
-                return url_modal, chave_portal
-
-        if ultima_url_erro:
+        if encontrou_sem_botao:
             raise ErroPortalEmissaoError(
                 f"A NFS-e {chave_limpa} foi localizada no Portal Nacional, mas não possui opção de cancelamento disponível (pode já estar cancelada ou fora do prazo).",
                 etapa="cancelar_localizar",
-                url_atual=ultima_url_erro,
+                url_atual=self.URL_NOTAS_EMITIDAS,
             )
 
         raise ErroPortalEmissaoError(
@@ -995,9 +983,9 @@ class EmissorPortalNfse:
 
         Fluxo oficial do portal:
         1. Autentica na sessão web (`usar_certificado=False`);
-        2. Localiza a nota em `/EmissorNacional/Notas/Emitidas` pela chave de 50 dígitos;
-        3. Carrega o formulário/modal de cancelamento (`GET CancelarNFSe`) para capturar
-           `__RequestVerificationToken`, `Chave` (ID cifrado do portal) e metadados da nota;
+        2. Localiza a nota em `/EmissorNacional/Notas/Emitidas` pela chave de 50 dígitos e captura `data-chave`;
+        3. Faz `POST /emissornacional/Notas/Emitidas/ModalCancelamento/` com `chave=<data-chave>`
+           para carregar o formulário com `__RequestVerificationToken` e metadados da nota;
         4. Envia `POST /EmissorNacional/Notas/Emitidas/CancelarNFSe` via `XMLHttpRequest`
            (sem retry automático) com `MotivoCancelamento` e `Justificativa`.
         """
@@ -1019,40 +1007,14 @@ class EmissorPortalNfse:
         self._garantir_autenticado()
 
         self._log(f"[CANCELAR 1/3] Localizando NFS-e {chave_limpa} em {self.URL_NOTAS_EMITIDAS}")
-        url_modal, chave_portal = self._localizar_link_cancelamento_nota(
+        chave_portal = self._localizar_chave_portal_nota(
             chave_limpa=chave_limpa,
             data_inicio=data_inicio,
             data_fim=data_fim,
         )
 
-        self._log(f"[CANCELAR 2/3] GET {url_modal} (carregando formulário de cancelamento)")
-        resp_modal = self.http.enviar_requisicao(
-            "GET",
-            url_modal,
-            headers=self._headers_ajax(self.URL_NOTAS_EMITIDAS),
-        )
-        soup_modal = BeautifulSoup(resp_modal.content, "html.parser")
-        payload = _extrair_campos_formulario(soup_modal)
-        if not payload:
-            erros_modal = _extrair_erros_validacao(soup_modal)
-            raise ErroPortalEmissaoError(
-                f"Não foi possível carregar o formulário de cancelamento da NFS-e {chave_limpa}: "
-                f"{'; '.join(erros_modal) or 'formulário ausente'}",
-                etapa="cancelar_modal",
-                erros_validacao=erros_modal,
-                url_atual=url_modal,
-                html_snippet=resp_modal.text[:1500],
-            )
-
-        payload.setdefault("TipoEvento", "CANCELAMENTO")
-        if chave_portal and not payload.get("Chave"):
-            payload["Chave"] = chave_portal
-        payload["ChaveAcesso"] = payload.get("ChaveAcesso") or chave_limpa
-        payload["MotivoCancelamento"] = motivo
-        payload["Justificativa"] = just_limpa
-
-        headers_post = dict(self.http.sessao.headers)
-        headers_post.update(
+        headers_xhr = dict(self.http.sessao.headers)
+        headers_xhr.update(
             {
                 "Accept": "*/*",
                 "Accept-Language": "pt-BR,pt;q=0.9,en-US;q=0.8,en;q=0.7",
@@ -1065,11 +1027,81 @@ class EmissorPortalNfse:
             }
         )
 
+        self._log(f"[CANCELAR 2/3] POST {self.URL_MODAL_CANCELAMENTO} (carregando modal de cancelamento)")
+        resp_modal = self.http.sessao.post(
+            self.URL_MODAL_CANCELAMENTO,
+            data={"chave": chave_portal},
+            headers=headers_xhr,
+            timeout=30,
+        )
+        html_modal: str = resp_modal.text
+        ct_modal = (resp_modal.headers.get("Content-Type") or "").lower()
+        if "application/json" in ct_modal or html_modal.lstrip().startswith("{"):
+            try:
+                modal_json = resp_modal.json()
+                if isinstance(modal_json, dict):
+                    if modal_json.get("Sucesso") is False or modal_json.get("sucesso") is False:
+                        msg_m = str(modal_json.get("Mensagem") or modal_json.get("mensagem") or "Falha ao abrir modal de cancelamento.")
+                        raise ErroPortalEmissaoError(
+                            f"Portal recusou abrir modal de cancelamento da NFS-e {chave_limpa}: {msg_m}",
+                            etapa="cancelar_modal",
+                            url_atual=self.URL_MODAL_CANCELAMENTO,
+                        )
+                    html_modal = str(modal_json.get("Html") or modal_json.get("html") or html_modal)
+            except ErroPortalEmissaoError:
+                raise
+            except Exception:
+                pass
+
+        soup_modal = BeautifulSoup(html_modal, "html.parser")
+        payload = _extrair_campos_formulario(soup_modal)
+        if not payload:
+            # Alguns modais do portal retornam inputs sem tag <form> externa; extrai do próprio container
+            for inp in soup_modal.find_all("input"):
+                nome = inp.get("name")
+                if not nome:
+                    continue
+                tipo = (inp.get("type") or "text").lower()
+                if tipo in ("submit", "button", "reset", "image", "file"):
+                    continue
+                if tipo in ("checkbox", "radio"):
+                    if inp.has_attr("checked"):
+                        payload[nome] = str(inp.get("value") or "true")
+                    continue
+                payload[nome] = str(inp.get("value") or "")
+            for sel in soup_modal.find_all("select"):
+                nome = sel.get("name")
+                if not nome:
+                    continue
+                selected = sel.find("option", selected=True)
+                payload[nome] = str(selected.get("value") or "") if selected else ""
+            for ta in soup_modal.find_all("textarea"):
+                nome = ta.get("name")
+                if not nome:
+                    continue
+                payload[nome] = ta.get_text() or ""
+        if not payload:
+            erros_modal = _extrair_erros_validacao(soup_modal)
+            raise ErroPortalEmissaoError(
+                f"Não foi possível carregar o formulário de cancelamento da NFS-e {chave_limpa}: "
+                f"{'; '.join(erros_modal) or 'formulário ausente'}",
+                etapa="cancelar_modal",
+                erros_validacao=erros_modal,
+                url_atual=self.URL_MODAL_CANCELAMENTO,
+                html_snippet=html_modal[:1500],
+            )
+
+        payload.setdefault("TipoEvento", "CANCELAMENTO")
+        payload["Chave"] = payload.get("Chave") or chave_portal
+        payload["ChaveAcesso"] = payload.get("ChaveAcesso") or chave_limpa
+        payload["MotivoCancelamento"] = motivo
+        payload["Justificativa"] = just_limpa
+
         self._log(f"[CANCELAR 3/3] POST {self.URL_CANCELAR_NFSE} | Motivo={motivo}")
         resp_post = _requests.post(
             self.URL_CANCELAR_NFSE,
             data=payload,
-            headers=headers_post,
+            headers=headers_xhr,
             cookies=self.http.sessao.cookies,
             allow_redirects=False,
             timeout=60,

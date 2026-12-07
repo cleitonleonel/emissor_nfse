@@ -265,14 +265,14 @@ def test_cancelar_nfse_portal_sucesso() -> None:
 
     html_emitidas = f"""
     <html><body><table><tbody>
-      <tr data-situacao="SITUACAO_GERADA">
+      <tr data-chave="{chave_portal}" data-situacao="P107_NFSE_MEI_GERADA">
         <td>03/12/2026</td>
         <td>23</td>
         <td>R$ 1,00</td>
         <td>
           <div class="list-group menu-content">
             <a href="/EmissorNacional/Notas/Visualizar/Index/{chave_50}">Visualizar</a>
-            <a href="/EmissorNacional/Notas/Emitidas/CancelarNFSe?chave={chave_portal}">Cancelar NFS-e</a>
+            <button class="list-group-item btnCancelar">Cancelar NFS-e</button>
           </div>
         </td>
       </tr>
@@ -300,11 +300,14 @@ def test_cancelar_nfse_portal_sucesso() -> None:
     cliente = ClienteNfseNacional(usuario="53890961000185", senha="segredo")
     cliente.esta_autenticado = MagicMock(return_value=True)
     cliente.obter_cnpj = MagicMock(return_value="53890961000185")
-    cliente.http.enviar_requisicao = MagicMock(
-        side_effect=[
-            _mock_response(200, html_emitidas),
-            _mock_response(200, html_modal),
-        ]
+    cliente.http.enviar_requisicao = MagicMock(return_value=_mock_response(200, html_emitidas))
+    cliente.http.sessao.post = MagicMock(
+        return_value=_mock_response(
+            200,
+            '{"Sucesso": true}',
+            headers={"Content-Type": "application/json; charset=utf-8"},
+            json_data={"Sucesso": True, "TipoEvento": 101101, "Mensagem": "", "Html": html_modal},
+        )
     )
 
     resp_post = _mock_response(
