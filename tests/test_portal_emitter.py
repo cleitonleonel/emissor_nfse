@@ -257,3 +257,93 @@ def test_erro_validacao_etapa_pessoas_levanta_excecao_estruturada() -> None:
 
     assert exc_info.value.etapa == "pessoas"
     assert "Data de competência inválida." in exc_info.value.erros_validacao
+
+
+def test_cancelar_nfse_portal_sucesso() -> None:
+    chave_50 = "32013082253890961000185000000000002326127058537260"
+    chave_portal = "Nis2T3MwQ1pDcUZWSktWT3NlQ0N5YTRaeGZnaXVNUy9VdWt2NVQrRWkyWG4ybldRRnlXL0pyMGk2TXFFaG5PMUJ4Ujh4dVVEaVFVPQ2"
+
+    html_emitidas = f"""
+    <html><body><table><tbody>
+      <tr data-situacao="SITUACAO_GERADA">
+        <td>03/12/2026</td>
+        <td>23</td>
+        <td>R$ 1,00</td>
+        <td>
+          <div class="list-group menu-content">
+            <a href="/EmissorNacional/Notas/Visualizar/Index/{chave_50}">Visualizar</a>
+            <a href="/EmissorNacional/Notas/Emitidas/CancelarNFSe?chave={chave_portal}">Cancelar NFS-e</a>
+          </div>
+        </td>
+      </tr>
+    </tbody></table></body></html>
+    """
+    html_modal = f"""
+    <form action="/EmissorNacional/Notas/Emitidas/CancelarNFSe" method="post">
+      <input type="hidden" name="__RequestVerificationToken" value="tok-cancel-123" />
+      <input type="hidden" name="TipoEvento" value="CANCELAMENTO" />
+      <input type="hidden" name="Chave" value="{chave_portal}" />
+      <input type="hidden" name="ChaveAcesso" value="{chave_50}" />
+      <input type="hidden" name="ExibirDetalhes" value="False" />
+      <input type="hidden" name="DataGeracao" value="03/12/2026" />
+      <input type="hidden" name="NumeroDPS" value="2" />
+      <input type="hidden" name="SerieDPS" value="70000" />
+      <input type="hidden" name="NumeroNFSe" value="23" />
+      <input type="hidden" name="ValorServico" value="1,00" />
+      <input type="hidden" name="EmitidoPara" value="Não informado" />
+      <input type="hidden" name="ServicoPrestado" value="Suporte técnico em informática." />
+      <select name="MotivoCancelamento"><option value="1" selected>Erro na Emissão</option></select>
+      <textarea name="Justificativa"></textarea>
+    </form>
+    """
+
+    cliente = ClienteNfseNacional(usuario="53890961000185", senha="segredo")
+    cliente.esta_autenticado = MagicMock(return_value=True)
+    cliente.obter_cnpj = MagicMock(return_value="53890961000185")
+    cliente.http.enviar_requisicao = MagicMock(
+        side_effect=[
+            _mock_response(200, html_emitidas),
+            _mock_response(200, html_modal),
+        ]
+    )
+
+    resp_post = _mock_response(
+        200,
+        '{"sucesso": true, "mensagem": "Cancelamento registrado com sucesso."}',
+        headers={"Content-Type": "application/json; charset=utf-8"},
+        json_data={"sucesso": True, "mensagem": "Cancelamento registrado com sucesso."},
+    )
+
+    emissor = EmissorPortalNfse(cliente)
+    with patch("requests.post", return_value=resp_post) as mock_post:
+        res = emissor.cancelar_nfse(
+            chave_acesso=chave_50,
+            motivo_codigo="1",
+            justificativa="Erro na emissão da nota fiscal de teste.",
+        )
+
+    assert res.sucesso is True
+    assert res.chave_acesso == chave_50
+    assert res.chave_portal == chave_portal
+    assert res.motivo_codigo == "1"
+    mock_post.assert_called_once()
+    sent_data = mock_post.call_args.kwargs["data"]
+    assert sent_data["__RequestVerificationToken"] == "tok-cancel-123"
+    assert sent_data["TipoEvento"] == "CANCELAMENTO"
+    assert sent_data["Chave"] == chave_portal
+    assert sent_data["ChaveAcesso"] == chave_50
+    assert sent_data["MotivoCancelamento"] == "1"
+    assert sent_data["Justificativa"] == "Erro na emissão da nota fiscal de teste."
+
+
+def test_cancelar_nfse_portal_rejeitado_e_validacoes() -> None:
+    chave_50 = "32013082253890961000185000000000002326127058537260"
+    cliente = ClienteNfseNacional(usuario="53890961000185", senha="segredo")
+    emissor = EmissorPortalNfse(cliente)
+
+    with pytest.raises(ValueError, match="50 dígitos"):
+        emissor.cancelar_nfse("123", "1", "Justificativa longa suficiente")
+    with pytest.raises(ValueError, match="motivo_codigo"):
+        emissor.cancelar_nfse(chave_50, "7", "Justificativa longa suficiente")
+    with pytest.raises(ValueError, match="15 caracteres"):
+        emissor.cancelar_nfse(chave_50, "1", "curta")

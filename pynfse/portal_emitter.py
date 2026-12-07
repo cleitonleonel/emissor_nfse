@@ -127,6 +127,20 @@ class ResultadoEmissaoPortal:
     logs: List[str] = field(default_factory=list)
 
 
+@dataclass
+class ResultadoCancelamentoPortal:
+    """Resultado estruturado do cancelamento de NFS-e via Portal Nacional (sem Certificado A1)."""
+
+    sucesso: bool
+    chave_acesso: str
+    chave_portal: Optional[str] = None
+    motivo_codigo: str = "1"
+    justificativa: str = ""
+    mensagem: str = ""
+    erros: List[str] = field(default_factory=list)
+    logs: List[str] = field(default_factory=list)
+
+
 def _formatar_valor_portal(valor: Any) -> str:
     """Formata número decimal para o padrão pt-BR sem prefixo (ex: '2.033,00')."""
     if valor is None or valor == "":
@@ -265,6 +279,8 @@ class EmissorPortalNfse:
     URL_EMITIR = f"{BASE}/EmissorNacional/DPS/EmitirNFSe"
     URL_NFSE = f"{BASE}/EmissorNacional/DPS/NFSe"
     URL_EXCLUIR_RASCUNHO = f"{BASE}/emissornacional/Rascunhos/Excluir/"
+    URL_NOTAS_EMITIDAS = f"{BASE}/EmissorNacional/Notas/Emitidas"
+    URL_CANCELAR_NFSE = f"{BASE}/EmissorNacional/Notas/Emitidas/CancelarNFSe"
 
     API_INFO_ESTABELECIMENTO = f"{BASE}/emissornacional/api/emissaodps/RecuperarInfoEstabelecimento"
     API_LISTAR_MUNICIPIOS = f"{BASE}/emissornacional/api/emissaodps/ListarMunicipiosParaEmissao"
@@ -884,5 +900,251 @@ class EmissorPortalNfse:
             url_nota_emitida=str(resp_emitir.url),
             resumo_revisao=resumo,
             campos_detectados=campos_detectados,
+            logs=list(self._logs),
+        )
+
+    def _localizar_link_cancelamento_nota(
+        self,
+        chave_limpa: str,
+        data_inicio: Optional[str] = None,
+        data_fim: Optional[str] = None,
+    ) -> tuple[str, Optional[str]]:
+        """Localiza na listagem `/EmissorNacional/Notas/Emitidas` o link/chave de cancelamento da NFS-e."""
+        tentativas_params: List[Dict[str, str]] = [{"busca": chave_limpa}]
+        if data_inicio and data_fim:
+            tentativas_params.append({"busca": "", "datainicio": data_inicio, "datafim": data_fim})
+        tentativas_params.append({})
+
+        ultima_url_erro: Optional[str] = None
+        for params in tentativas_params:
+            resp = self.http.enviar_requisicao(
+                "GET",
+                self.URL_NOTAS_EMITIDAS,
+                params=params or None,
+                headers=self._headers_nav(self.URL_NOTAS_EMITIDAS),
+            )
+            soup = BeautifulSoup(resp.content, "html.parser")
+            tbody = soup.find("tbody")
+            if not tbody:
+                continue
+
+            for tr in tbody.find_all("tr"):
+                tr_html = str(tr)
+                if chave_limpa not in tr_html:
+                    continue
+
+                situacao = str(tr.get("data-situacao") or "").upper()
+                if "CANCELADA" in situacao:
+                    raise ErroPortalEmissaoError(
+                        f"A NFS-e {chave_limpa} já consta como cancelada no Portal Nacional.",
+                        etapa="cancelar_localizar",
+                        url_atual=self.URL_NOTAS_EMITIDAS,
+                    )
+
+                link_cancelar = None
+                for a in tr.find_all("a"):
+                    href = str(a.get("href") or "")
+                    texto = a.get_text(" ", strip=True).lower()
+                    data_url = str(a.get("data-url") or "")
+                    if "cancelarnfse" in href.lower() or "cancelar" in texto:
+                        link_cancelar = href if href and href != "#" else data_url
+                        if link_cancelar:
+                            break
+                    if "cancelarnfse" in data_url.lower():
+                        link_cancelar = data_url
+                        break
+
+                if not link_cancelar:
+                    # Alguns layouts colocam data-chave na própria <tr> ou no botão
+                    chave_attr = str(tr.get("data-chave") or "").strip()
+                    if chave_attr:
+                        return f"{self.URL_CANCELAR_NFSE}?chave={chave_attr}", chave_attr
+                    ultima_url_erro = self.URL_NOTAS_EMITIDAS
+                    continue
+
+                url_modal = urljoin(self.BASE, link_cancelar)
+                parsed = urlparse(url_modal)
+                qs = parse_qs(parsed.query)
+                chave_portal = (qs.get("chave") or qs.get("Chave") or [None])[0]
+                if not chave_portal and "/CancelarNFSe/" in parsed.path:
+                    chave_portal = parsed.path.rstrip("/").split("/")[-1]
+                return url_modal, chave_portal
+
+        if ultima_url_erro:
+            raise ErroPortalEmissaoError(
+                f"A NFS-e {chave_limpa} foi localizada no Portal Nacional, mas não possui opção de cancelamento disponível (pode já estar cancelada ou fora do prazo).",
+                etapa="cancelar_localizar",
+                url_atual=ultima_url_erro,
+            )
+
+        raise ErroPortalEmissaoError(
+            f"NFS-e {chave_limpa} não localizada em 'Notas Emitidas' no Portal Nacional.",
+            etapa="cancelar_localizar",
+            url_atual=self.URL_NOTAS_EMITIDAS,
+        )
+
+    def cancelar_nfse(
+        self,
+        chave_acesso: str,
+        motivo_codigo: str = "1",
+        justificativa: str = "Erro na emissão da nota fiscal.",
+        data_inicio: Optional[str] = None,
+        data_fim: Optional[str] = None,
+    ) -> ResultadoCancelamentoPortal:
+        """Cancela uma NFS-e emitida diretamente pelo Portal Nacional usando Usuário e Senha.
+
+        Fluxo oficial do portal:
+        1. Autentica na sessão web (`usar_certificado=False`);
+        2. Localiza a nota em `/EmissorNacional/Notas/Emitidas` pela chave de 50 dígitos;
+        3. Carrega o formulário/modal de cancelamento (`GET CancelarNFSe`) para capturar
+           `__RequestVerificationToken`, `Chave` (ID cifrado do portal) e metadados da nota;
+        4. Envia `POST /EmissorNacional/Notas/Emitidas/CancelarNFSe` via `XMLHttpRequest`
+           (sem retry automático) com `MotivoCancelamento` e `Justificativa`.
+        """
+        import requests as _requests
+
+        self._logs = []
+        chave_limpa = clean_digits(chave_acesso or "")
+        if len(chave_limpa) != 50:
+            raise ValueError(f"chave_acesso deve conter exatamente 50 dígitos (recebido: {len(chave_limpa)}).")
+
+        motivo = str(motivo_codigo or "1").strip()
+        if motivo not in {"1", "2", "9"}:
+            raise ValueError(f"motivo_codigo inválido: {motivo!r}. Use '1', '2' ou '9'.")
+
+        just_limpa = (justificativa or "").strip()
+        if len(just_limpa) < 15:
+            raise ValueError("justificativa deve ter no mínimo 15 caracteres.")
+
+        self._garantir_autenticado()
+
+        self._log(f"[CANCELAR 1/3] Localizando NFS-e {chave_limpa} em {self.URL_NOTAS_EMITIDAS}")
+        url_modal, chave_portal = self._localizar_link_cancelamento_nota(
+            chave_limpa=chave_limpa,
+            data_inicio=data_inicio,
+            data_fim=data_fim,
+        )
+
+        self._log(f"[CANCELAR 2/3] GET {url_modal} (carregando formulário de cancelamento)")
+        resp_modal = self.http.enviar_requisicao(
+            "GET",
+            url_modal,
+            headers=self._headers_ajax(self.URL_NOTAS_EMITIDAS),
+        )
+        soup_modal = BeautifulSoup(resp_modal.content, "html.parser")
+        payload = _extrair_campos_formulario(soup_modal)
+        if not payload:
+            erros_modal = _extrair_erros_validacao(soup_modal)
+            raise ErroPortalEmissaoError(
+                f"Não foi possível carregar o formulário de cancelamento da NFS-e {chave_limpa}: "
+                f"{'; '.join(erros_modal) or 'formulário ausente'}",
+                etapa="cancelar_modal",
+                erros_validacao=erros_modal,
+                url_atual=url_modal,
+                html_snippet=resp_modal.text[:1500],
+            )
+
+        payload.setdefault("TipoEvento", "CANCELAMENTO")
+        if chave_portal and not payload.get("Chave"):
+            payload["Chave"] = chave_portal
+        payload["ChaveAcesso"] = payload.get("ChaveAcesso") or chave_limpa
+        payload["MotivoCancelamento"] = motivo
+        payload["Justificativa"] = just_limpa
+
+        headers_post = dict(self.http.sessao.headers)
+        headers_post.update(
+            {
+                "Accept": "*/*",
+                "Accept-Language": "pt-BR,pt;q=0.9,en-US;q=0.8,en;q=0.7",
+                "Cache-Control": "no-cache",
+                "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+                "Origin": self.BASE,
+                "Pragma": "no-cache",
+                "Referer": self.URL_NOTAS_EMITIDAS,
+                "X-Requested-With": "XMLHttpRequest",
+            }
+        )
+
+        self._log(f"[CANCELAR 3/3] POST {self.URL_CANCELAR_NFSE} | Motivo={motivo}")
+        resp_post = _requests.post(
+            self.URL_CANCELAR_NFSE,
+            data=payload,
+            headers=headers_post,
+            cookies=self.http.sessao.cookies,
+            allow_redirects=False,
+            timeout=60,
+        )
+        self._log(f"[CANCELAR 3/3] Resposta POST CancelarNFSe: HTTP {resp_post.status_code}")
+
+        content_type = (resp_post.headers.get("Content-Type") or "").lower()
+        erros_resp: List[str] = []
+        mensagem_resp = ""
+        sucesso = False
+
+        if "application/json" in content_type or resp_post.text.lstrip().startswith("{"):
+            try:
+                body_json = resp_post.json()
+            except Exception:
+                body_json = None
+            if isinstance(body_json, dict):
+                sucesso_flag = body_json.get("sucesso")
+                if sucesso_flag is None:
+                    sucesso_flag = body_json.get("Sucesso")
+                if sucesso_flag is None:
+                    sucesso_flag = body_json.get("ok")
+                if sucesso_flag is None:
+                    sucesso_flag = body_json.get("valido")
+                if sucesso_flag is None:
+                    sucesso_flag = body_json.get("Valido")
+
+                raw_erros = body_json.get("erros") or body_json.get("Erros") or []
+                if isinstance(raw_erros, list):
+                    erros_resp = [str(e) for e in raw_erros if e]
+                elif raw_erros:
+                    erros_resp = [str(raw_erros)]
+
+                mensagem_resp = str(
+                    body_json.get("mensagem")
+                    or body_json.get("Mensagem")
+                    or body_json.get("erro")
+                    or body_json.get("Erro")
+                    or ""
+                ).strip()
+
+                if sucesso_flag is True:
+                    sucesso = True
+                elif sucesso_flag is False or erros_resp or body_json.get("erro") or body_json.get("Erro"):
+                    sucesso = False
+                elif resp_post.status_code in (200, 201, 204):
+                    sucesso = True
+        else:
+            soup_resp = BeautifulSoup(resp_post.content, "html.parser")
+            erros_resp = _extrair_erros_validacao(soup_resp)
+            texto_resp = " ".join(soup_resp.get_text(" ", strip=True).split())
+            if resp_post.status_code in (200, 201, 204, 302) and not erros_resp:
+                # Se o portal devolveu o mesmo form com erros embutidos ou sem sucesso, já foi pego acima
+                sucesso = True
+                mensagem_resp = texto_resp[:300] if texto_resp else "NFS-e cancelada com sucesso pelo Portal Nacional."
+            else:
+                mensagem_resp = "; ".join(erros_resp) or texto_resp[:300]
+
+        if not sucesso or resp_post.status_code >= 400:
+            raise ErroPortalEmissaoError(
+                f"Portal rejeitou o cancelamento da NFS-e {chave_limpa} (HTTP {resp_post.status_code}): "
+                f"{mensagem_resp or '; '.join(erros_resp) or 'sem mensagem detalhada'}",
+                etapa="cancelar",
+                erros_validacao=erros_resp,
+                url_atual=self.URL_CANCELAR_NFSE,
+                html_snippet=resp_post.text[:1500],
+            )
+
+        self._log(f"[CONCLUÍDO] NFS-e {chave_limpa} cancelada via Portal Nacional!")
+        return ResultadoCancelamentoPortal(
+            sucesso=True,
+            chave_acesso=chave_limpa,
+            chave_portal=payload.get("Chave") or chave_portal,
+            motivo_codigo=motivo,
+            justificativa=just_limpa,
+            mensagem=mensagem_resp or "NFS-e cancelada com sucesso pelo Portal Nacional.",
             logs=list(self._logs),
         )
